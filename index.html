@@ -1,0 +1,2293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IODD Doc Generator - BETA - internal use only</title>
+<style>
+:root {
+  --bg: #eef1f3;
+  --bar: #ffffff;
+  --ink: #1d2a33;
+  --muted: #5b6b76;
+  --line: #cfd8de;
+  --accent: #2e6b4a;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f1e8;
+  --error-bg: #fbe9e7;
+  --error-ink: #8a2416;
+  --menu-bg: #ffffff;
+  --focus: #2e6b4a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a1e;
+    --bar: #1c2429;
+    --ink: #e4eaee;
+    --muted: #93a3ad;
+    --line: #34424b;
+    --accent: #5fb487;
+    --accent-ink: #0d1a13;
+    --accent-soft: #1f3329;
+    --error-bg: #3a1d19;
+    --error-ink: #ffb4a6;
+    --menu-bg: #212b31;
+    --focus: #7fd1a5;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 14px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 600; font-size: 14px; margin-right: 4px; white-space: nowrap; }
+.brand small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.group label { color: var(--muted); }
+.sep { width: 1px; align-self: stretch; background: var(--line); }
+.right { margin-left: auto; }
+button, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 10px;
+  min-height: 28px;
+}
+select { padding-right: 6px; max-width: 210px; }
+button { cursor: pointer; }
+button:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled, select:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.version { color: var(--muted); font-variant-numeric: tabular-nums; }
+.menu { position: relative; }
+.menu-list {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 10;
+  min-width: 220px; padding: 4px;
+  background: var(--menu-bg); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  display: none;
+}
+.menu.open .menu-list { display: block; }
+.menu-list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; }
+.menu-list button:hover { background: var(--accent-soft); }
+main { flex: 1; position: relative; min-height: 0; }
+#viewer { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #ffffff; display: none; }
+body.has-doc #viewer { display: block; }
+body.has-doc #empty { display: none; }
+#empty {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.drop {
+  width: min(560px, 100%);
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  padding: 36px 28px;
+  text-align: center;
+  background: var(--bar);
+}
+.drop h1 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
+.drop p { margin: 0 0 16px; color: var(--muted); max-width: 60ch; margin-inline: auto; }
+body.dragging .drop { border-color: var(--accent); background: var(--accent-soft); }
+body.dragging.has-doc main::after {
+  content: "Drop to load"; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 600; color: var(--accent);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  border: 2px dashed var(--accent);
+}
+#status {
+  display: none; padding: 8px 14px;
+  background: var(--error-bg); color: var(--error-ink);
+  border-bottom: 1px solid var(--line);
+}
+#status.show { display: block; }
+dialog {
+  max-width: 640px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bar); color: var(--ink); padding: 20px 22px;
+}
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { margin: 0 0 10px; font-size: 16px; }
+dialog p { margin: 0 0 10px; }
+dialog form { text-align: right; margin-top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 720px) {
+  .sep { display: none; }
+  header { gap: 8px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">IODD Doc Generator<small>BETA - internal use only</small></div>
+  <button class="primary" id="btnLoad" type="button">Load IODD file</button>
+  <input class="sr" type="file" id="fileInput" multiple accept=".xml,.zip,.png,.jpg,.jpeg,.gif,.bmp,application/xml,text/xml,application/zip">
+  <input class="sr" type="file" id="masterInput" multiple accept=".iolmstr,.json">
+  <span class="sep"></span>
+  <div class="group">
+    <label for="selMaster">Master/port (optional)</label>
+    <select id="selMaster"></select>
+    <select id="selPort" aria-label="Master port" disabled hidden></select>
+  </div>
+  <span class="sep"></span>
+  <div class="menu" id="saveMenu">
+    <button type="button" id="btnSave" aria-haspopup="true" aria-expanded="false" disabled>Save documentation ▾</button>
+    <div class="menu-list" role="menu">
+      <button type="button" role="menuitem" data-act="html">Save HTML</button>
+      <button type="button" role="menuitem" data-act="pdf">PDF with background</button>
+      <button type="button" role="menuitem" data-act="pdfnobg">PDF without background color</button>
+    </div>
+  </div>
+  <div class="group right">
+    <span class="version" title="Version">1.1.7</span>
+    <button type="button" id="btnLicense">License</button>
+  </div>
+</header>
+<div id="status" role="alert"></div>
+<main>
+  <div id="empty">
+    <div class="drop">
+      <h1>Generate documentation from an IODD</h1>
+      <p>Choose an IODD XML file, or the vendor’s IODD ZIP archive so the logo and device symbols are included. You can also drop files here, or select the XML together with its image files.</p>
+      <button class="primary" type="button" id="btnLoad2">Load IODD file</button>
+    </div>
+  </div>
+  <iframe id="viewer" title="Generated IODD documentation" sandbox="allow-same-origin allow-modals"></iframe>
+</main>
+
+<dialog id="dlgLicense">
+  <h2>License</h2>
+  <p>MIT License</p>
+  <p>Copyright (c) 2025 AMADC</p>
+  <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+  <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+  <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<!-- styling.css from the IODD_Doc_Generator project (embedded into the generated documentation) -->
+<script type="text/plain" id="stylingCss">
+@media print {
+
+    footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 50px;
+    }
+
+    body {
+        width: 11in;
+        height: 17in;
+        /* change the margins as you want them to be. */
+    }
+
+    @page {
+        @top-right {
+            font-family: sans-serif;
+            font-size: 10px;
+            content: counter(page) " of " counter(pages);
+        }
+    }
+}
+
+
+
+body {
+    font-family: sans-serif;
+    font-size: 12px;
+    padding: 10px;
+    margin: 10px;
+}
+
+summary {
+    /*list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;*/
+    padding: 10px;
+    font-size: 14px;
+    background-color: #f7f7f7f7;
+    border-radius: 10px;
+    page-break-after: avoid;
+}
+
+/*  summary::after {
+        content: '+';
+    } */
+
+.break-after {
+    page-break-after: always;
+}
+
+details {
+    background-color: #f7f7f7f7;
+    border-radius: 5px;
+    margin: 10px;
+    padding: 5px 5px;
+    /*  border-left-style: solid;
+    border-left-width: 20px;
+    border-left-color: #effce1;*/
+    page-break-inside: avoid;
+}
+
+.roundedCorners {
+    border-radius: 5px;
+}
+
+.detailsSummaryAccentBgColor {
+    background-color: #eeeeee;
+}
+
+div {
+    background-color: #effce1;
+    border-radius: 5px;
+    margin: 5px;
+    padding: 5px 20px;
+    font-size: 14px;
+}
+
+.fineprint {
+    font-size: 11px;
+}
+
+
+table {
+    border-collapse: collapse;
+    font-family: sans-serif;
+    font-size: 11px;
+    padding: 10px;
+    margin: 5px;
+    border-radius: 10px;
+    /*  page-break-inside: avoid;*/
+}
+
+td {
+    padding: 4px;
+    page-break-inside: avoid;
+}
+
+caption {
+    text-align: left;
+    font-size: 12px;
+    border-collapse: collapse;
+    padding: 5px;
+    border-top: 1px solid #808080;
+    border-left: 1px solid #808080;
+    border-right: 1px solid #808080;
+}
+
+
+td span {
+    -ms-writing-mode: tb-rl;
+    -webkit-writing-mode: vertical-rl;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+}
+</script>
+<!-- IODD-StandardDefinitions1.1.xml (IO-Link Community) used by the IODD 1.1 parser -->
+<script type="application/xml" id="stdDefs"><?xml version="1.0" encoding="UTF-8"?>
+<IODDStandardDefinitions xmlns="http://www.io-link.com/IODD/2010/10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.io-link.com/IODD/2010/10 IODD-StandardDefinitions1.1.xsd">
+	<DocumentInfo version="V1.1.3" releaseDate="2021-01-21" copyright="IO-Link Community"/>
+	<DatatypeCollection>
+		<Datatype id="STD_D_SystemCommand" xsi:type="UIntegerT" bitLength="8">
+			<!-- 0 = reserved, 1-6 = parameter server, 7-63 = reserved -->
+			<ValueRange lowerValue="0" upperValue="63">
+				<Name textId="STD_TN_Reserved"/>
+			</ValueRange>
+			<!-- 64-127 = reserved for profiles -->
+			<SingleValue value="128">
+				<Name textId="STD_TN_SystemCommand_DeviceReset"/>
+			</SingleValue>
+			<SingleValue value="129">
+				<Name textId="STD_TN_SystemCommand_ApplicationReset"/>
+			</SingleValue>
+			<SingleValue value="130">
+				<Name textId="STD_TN_SystemCommand_RestoreFactorySettings"/>
+			</SingleValue>
+			<SingleValue value="131">
+				<Name textId="STD_TN_SystemCommand_BackToBox"/>
+			</SingleValue>
+			<!-- 132-159 = reserved -->
+			<ValueRange lowerValue="132" upperValue="159">
+				<Name textId="STD_TN_Reserved"/>
+			</ValueRange>
+			<!-- 160-255 = vendor specific -->
+		</Datatype>
+		<Datatype id="STD_D_LockUnlock" xsi:type="BooleanT">
+			<SingleValue value="true">
+				<Name textId="STD_TN_locked"/>
+			</SingleValue>
+			<SingleValue value="false">
+				<Name textId="STD_TN_unlocked"/>
+			</SingleValue>
+		</Datatype>
+	</DatatypeCollection>
+	<VariableCollection>
+		<Variable id="V_DirectParameters_1" index="0" accessRights="rw" mandatory="true">
+			<Datatype xsi:type="RecordT" bitLength="128">
+				<!-- Master Command, actually write-only, but only master may write -->
+				<RecordItem subindex="1" bitOffset="120" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_Reserved"/>
+				</RecordItem>
+				<!-- Master Cycle Time, Bit 7-6: Time Base, Bit 5-0: Multiplier, actually read/write, but only master may write -->
+				<RecordItem subindex="2" bitOffset="112" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_MasterCycleTime"/>
+					<Description textId="STD_TD_MasterCycleTime"/>
+				</RecordItem>
+				<!-- Min Cycle Time, Bit 7-6: Time Base, Bit 5-0: Multiplier -->
+				<RecordItem subindex="3" bitOffset="104" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_MinCycleTime"/>
+					<Description textId="STD_TD_MinCycleTime"/>
+				</RecordItem>
+				<!-- M-Sequence Capability, Bit 7-6: Reserved, Bit 5-4: PREOPERATE M-sequence type, Bit 3-1: OPERATE M-sequence type, Bit 0: ISDU -->
+				<RecordItem subindex="4" bitOffset="96" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_M-SequenceCapability"/>
+					<Description textId="STD_TD_M-SequenceCapability"/>
+				</RecordItem>
+				<!-- Revision ID, Bit 7-4: MajorRev, Bit 3-0: MinorRev, actually read/write, but only master may write -->
+				<RecordItem subindex="5" bitOffset="88" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_RevisionID"/>
+					<Description textId="STD_TD_RevisionID"/>
+				</RecordItem>
+				<!-- Process Data In, Bit 7: BYTE, Bit 6: SIO, Bit 5: Reserved, Bit 4-0: Length -->
+				<RecordItem subindex="6" bitOffset="80" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_ProcessDataIn"/>
+					<Description textId="STD_TD_ProcessDataIn"/>
+				</RecordItem>
+				<!-- Process Data Out, Bit 7: BYTE, Bit 6-5: Reserved, Bit 4-0: Length -->
+				<RecordItem subindex="7" bitOffset="72" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_ProcessDataOut"/>
+					<Description textId="STD_TD_ProcessDataOut"/>
+				</RecordItem>
+				<!-- Vendor ID 1 (MSB) -->
+				<RecordItem subindex="8" bitOffset="64" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_VendorID1"/>
+					<Description textId="STD_TD_VendorID1"/>
+				</RecordItem>
+				<!-- Vendor ID 2 (LSB) -->
+				<RecordItem subindex="9" bitOffset="56" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_VendorID2"/>
+					<Description textId="STD_TD_VendorID2"/>
+				</RecordItem>
+				<!-- Device ID 1 (MSB), actually read/write, but only master may write -->
+				<RecordItem subindex="10" bitOffset="48" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceID1"/>
+					<Description textId="STD_TD_DeviceID1"/>
+				</RecordItem>
+				<!-- Device ID 2, actually read/write, but only master may write -->
+				<RecordItem subindex="11" bitOffset="40" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceID2"/>
+					<Description textId="STD_TD_DeviceID2"/>
+				</RecordItem>
+				<!-- Device ID 3 (LSB), actually read/write, but only master may write -->
+				<RecordItem subindex="12" bitOffset="32" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceID3"/>
+					<Description textId="STD_TD_DeviceID3"/>
+				</RecordItem>
+				<!-- Function ID 1 (MSB) -->
+				<RecordItem subindex="13" bitOffset="24" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_Reserved"/>
+				</RecordItem>
+				<!-- Function ID 2 (LSB) -->
+				<RecordItem subindex="14" bitOffset="16" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_Reserved"/>
+				</RecordItem>
+				<!-- reserved -->
+				<RecordItem subindex="15" bitOffset="8" accessRightRestriction="ro">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_Reserved"/>
+				</RecordItem>
+				<!-- System Command for Devices without ISDU support -->
+				<RecordItem subindex="16" bitOffset="0" accessRightRestriction="wo">
+					<DatatypeRef datatypeId="STD_D_SystemCommand"/>
+					<Name textId="STD_TN_SystemCommand_Sub16"/>
+					<Description textId="STD_TD_SystemCommand_Sub16"/>
+				</RecordItem>
+			</Datatype>
+			<!-- Revision ID = 0x11 = V1.1 -->
+			<RecordItemInfo subindex="5" defaultValue="17"/>
+			<RecordItemInfo subindex="16" modifiesOtherVariables="true"/>
+			<Name textId="STD_TN_V_DirectParameters_1"/>
+			<Description textId="STD_TD_V_DirectParameters_1"/>
+		</Variable>
+		<Variable id="V_DirectParameters_2" index="1" accessRights="rw">
+			<Datatype xsi:type="RecordT" bitLength="128">
+				<RecordItem subindex="1" bitOffset="120">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_1"/>
+				</RecordItem>
+				<RecordItem subindex="2" bitOffset="112">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_2"/>
+				</RecordItem>
+				<RecordItem subindex="3" bitOffset="104">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_3"/>
+				</RecordItem>
+				<RecordItem subindex="4" bitOffset="96">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_4"/>
+				</RecordItem>
+				<RecordItem subindex="5" bitOffset="88">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_5"/>
+				</RecordItem>
+				<RecordItem subindex="6" bitOffset="80">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_6"/>
+				</RecordItem>
+				<RecordItem subindex="7" bitOffset="72">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_7"/>
+				</RecordItem>
+				<RecordItem subindex="8" bitOffset="64">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_8"/>
+				</RecordItem>
+				<RecordItem subindex="9" bitOffset="56">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_9"/>
+				</RecordItem>
+				<RecordItem subindex="10" bitOffset="48">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_10"/>
+				</RecordItem>
+				<RecordItem subindex="11" bitOffset="40">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_11"/>
+				</RecordItem>
+				<RecordItem subindex="12" bitOffset="32">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_12"/>
+				</RecordItem>
+				<RecordItem subindex="13" bitOffset="24">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_13"/>
+				</RecordItem>
+				<RecordItem subindex="14" bitOffset="16">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_14"/>
+				</RecordItem>
+				<RecordItem subindex="15" bitOffset="8">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_15"/>
+				</RecordItem>
+				<RecordItem subindex="16" bitOffset="0">
+					<SimpleDatatype xsi:type="UIntegerT" bitLength="8"/>
+					<Name textId="STD_TN_DeviceSpecific_16"/>
+				</RecordItem>
+			</Datatype>
+			<Name textId="STD_TN_V_DirectParameters_2"/>
+			<Description textId="STD_TD_V_DirectParameters_2"/>
+		</Variable>
+		<!-- System Command for Devices with ISDU support -->
+		<Variable id="V_SystemCommand" index="2" accessRights="wo" modifiesOtherVariables="true">
+			<DatatypeRef datatypeId="STD_D_SystemCommand"/>
+			<Name textId="STD_TN_V_SystemCommand"/>
+			<Description textId="STD_TD_V_SystemCommand"/>
+		</Variable>
+		<!-- index 3: Data Storage -->
+		<!-- index 4-11: Reserved -->
+		<Variable id="V_DeviceAccessLocks" index="12" accessRights="rw">
+			<!-- Bit 15-4: Reserved, Bit 3: Local user interface, Bit 2: Local parameterization, Bit 1: Data storage, Bit 0: Parameter access -->
+			<Datatype xsi:type="RecordT" bitLength="16" subindexAccessSupported="false">
+				<RecordItem subindex="1" bitOffset="0">
+					<DatatypeRef datatypeId="STD_D_LockUnlock"/>
+					<Name textId="STD_TN_ParameterAccess"/>
+					<Description textId="STD_TD_ParameterAccess"/>
+				</RecordItem>
+				<RecordItem subindex="2" bitOffset="1">
+					<DatatypeRef datatypeId="STD_D_LockUnlock"/>
+					<Name textId="STD_TN_DataStorage"/>
+					<Description textId="STD_TD_DataStorage"/>
+				</RecordItem>
+				<RecordItem subindex="3" bitOffset="2">
+					<DatatypeRef datatypeId="STD_D_LockUnlock"/>
+					<Name textId="STD_TN_LocalParameterization"/>
+					<Description textId="STD_TD_LocalParameterization"/>
+				</RecordItem>
+				<RecordItem subindex="4" bitOffset="3">
+					<DatatypeRef datatypeId="STD_D_LockUnlock"/>
+					<Name textId="STD_TN_LocalUserInterface"/>
+					<Description textId="STD_TD_LocalUserInterface"/>
+				</RecordItem>
+			</Datatype>
+			<Name textId="STD_TN_V_DeviceAccessLocks"/>
+			<Description textId="STD_TD_V_DeviceAccessLocks"/>
+		</Variable>
+		<!-- index 13: V_ProfileCharacteristic - Reserved for Common Profile -->
+		<!-- index 14: V_PDInputDescriptor - Reserved for Common Profile -->
+		<!-- index 15: V_PDOutputDescriptor - Reserved for Common Profile -->
+		<Variable id="V_VendorName" index="16" accessRights="ro" mandatory="true">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_VendorName"/>
+			<Description textId="STD_TD_V_VendorName"/>
+		</Variable>
+		<Variable id="V_VendorText" index="17" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_VendorText"/>
+			<Description textId="STD_TD_V_VendorText"/>
+		</Variable>
+		<Variable id="V_ProductName" index="18" accessRights="ro" mandatory="true">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_ProductName"/>
+			<Description textId="STD_TD_V_ProductName"/>
+		</Variable>
+		<Variable id="V_ProductID" index="19" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_ProductID"/>
+			<Description textId="STD_TD_V_ProductID"/>
+		</Variable>
+		<Variable id="V_ProductText" index="20" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_ProductText"/>
+			<Description textId="STD_TD_V_ProductText"/>
+		</Variable>
+		<Variable id="V_SerialNumber" index="21" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="16" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_SerialNumber"/>
+			<Description textId="STD_TD_V_SerialNumber"/>
+		</Variable>
+		<Variable id="V_HardwareRevision" index="22" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_HardwareRevision"/>
+			<Description textId="STD_TD_V_HardwareRevision"/>
+		</Variable>
+		<Variable id="V_FirmwareRevision" index="23" accessRights="ro">
+			<Datatype xsi:type="StringT" fixedLength="64" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_FirmwareRevision"/>
+			<Description textId="STD_TD_V_FirmwareRevision"/>
+		</Variable>
+		<Variable id="V_ApplicationSpecificTag" index="24" accessRights="rw">
+			<Datatype xsi:type="StringT" fixedLength="32" encoding="UTF-8"/>
+			<Name textId="STD_TN_V_ApplicationSpecificTag"/>
+			<Description textId="STD_TD_V_ApplicationSpecificTag"/>
+		</Variable>
+		<!-- index 25: FunctionTag - Reserved for Common Profile -->
+		<!-- index 26: LocationTag - Reserved for Common Profile -->
+		<!-- index 27: ProductURI - Reserved for Common Profile -->
+		<!-- index 28-31: Reserved -->
+		<Variable id="V_ErrorCount" index="32" accessRights="ro" dynamic="true">
+			<Datatype xsi:type="UIntegerT" bitLength="16"/>
+			<Name textId="STD_TN_V_ErrorCount"/>
+			<Description textId="STD_TD_V_ErrorCount"/>
+		</Variable>
+		<!-- index 33-35: Reserved -->
+		<Variable id="V_DeviceStatus" index="36" accessRights="ro" dynamic="true">
+			<Datatype xsi:type="UIntegerT" bitLength="8">
+				<SingleValue value="0">
+					<Name textId="STD_TN_DeviceStatus_OK"/>
+				</SingleValue>
+				<SingleValue value="1">
+					<Name textId="STD_TN_DeviceStatus_MaintenanceRequired"/>
+				</SingleValue>
+				<SingleValue value="2">
+					<Name textId="STD_TN_DeviceStatus_OutOfSpecification"/>
+				</SingleValue>
+				<SingleValue value="3">
+					<Name textId="STD_TN_DeviceStatus_FunctionalCheck"/>
+				</SingleValue>
+				<SingleValue value="4">
+					<Name textId="STD_TN_DeviceStatus_Failure"/>
+				</SingleValue>
+				<!-- 5-255 = reserved -->
+			</Datatype>
+			<Name textId="STD_TN_V_DeviceStatus"/>
+			<Description textId="STD_TD_V_DeviceStatus"/>
+		</Variable>
+		<Variable id="V_DetailedDeviceStatus" index="37" accessRights="ro" dynamic="true">
+			<Datatype xsi:type="ArrayT" count="64" subindexAccessSupported="false">
+				<SimpleDatatype xsi:type="OctetStringT" fixedLength="3"/>
+			</Datatype>
+			<Name textId="STD_TN_V_DetailedDeviceStatus"/>
+			<Description textId="STD_TD_V_DetailedDeviceStatus"/>
+		</Variable>
+		<!-- index 38-39: Reserved -->
+		<Variable id="V_ProcessDataInput" index="40" accessRights="ro" dynamic="true">
+			<Datatype xsi:type="ProcessDataInUnionT"/>
+			<Name textId="STD_TN_V_ProcessDataInput"/>
+			<Description textId="STD_TD_V_ProcessDataInput"/>
+		</Variable>
+		<Variable id="V_ProcessDataOutput" index="41" accessRights="ro" dynamic="true">
+			<Datatype xsi:type="ProcessDataOutUnionT"/>
+			<Name textId="STD_TN_V_ProcessDataOutput"/>
+			<Description textId="STD_TD_V_ProcessDataOutput"/>
+		</Variable>
+		<!-- index 42-47: Reserved -->
+		<!-- Offset Time, Bit 7-6: Time Base, Bit 5-0: Multiplier -->
+		<Variable id="V_OffsetTime" index="48" accessRights="rw">
+			<Datatype xsi:type="UIntegerT" bitLength="8"/>
+			<Name textId="STD_TN_V_OffsetTime"/>
+			<Description textId="STD_TD_V_OffsetTime"/>
+		</Variable>
+		<!-- index 49-63: Reserved for profiles -->
+		<!-- index 64-254: Preferred index -->
+		<!-- index 255: Reserved -->
+		<!-- index 256-16383: Extended index -->
+		<!-- index 16384-16895: Profile specific index -->
+		<!-- index 16896-17151: Safety specific index -->
+		<!-- index 17152-20479: Profile specific index -->
+		<!-- index 20480-20735: Wireless specific index -->
+		<!-- index 20736-65535: Reserved -->
+	</VariableCollection>
+	<ErrorTypeCollection>
+		<ErrorType code="128" additionalCode="0">
+			<Name textId="STD_TN_0x8000"/>
+			<Description textId="STD_TD_0x8000"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="17">
+			<Name textId="STD_TN_0x8011"/>
+			<Description textId="STD_TD_0x8011"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="18">
+			<Name textId="STD_TN_0x8012"/>
+			<Description textId="STD_TD_0x8012"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="32">
+			<Name textId="STD_TN_0x8020"/>
+			<Description textId="STD_TD_0x8020"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="33">
+			<Name textId="STD_TN_0x8021"/>
+			<Description textId="STD_TD_0x8021"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="34">
+			<Name textId="STD_TN_0x8022"/>
+			<Description textId="STD_TD_0x8022"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="35">
+			<Name textId="STD_TN_0x8023"/>
+			<Description textId="STD_TD_0x8023"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="48">
+			<Name textId="STD_TN_0x8030"/>
+			<Description textId="STD_TD_0x8030"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="49">
+			<Name textId="STD_TN_0x8031"/>
+			<Description textId="STD_TD_0x8031"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="50">
+			<Name textId="STD_TN_0x8032"/>
+			<Description textId="STD_TD_0x8032"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="51">
+			<Name textId="STD_TN_0x8033"/>
+			<Description textId="STD_TD_0x8033"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="52">
+			<Name textId="STD_TN_0x8034"/>
+			<Description textId="STD_TD_0x8034"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="53">
+			<Name textId="STD_TN_0x8035"/>
+			<Description textId="STD_TD_0x8035"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="54">
+			<Name textId="STD_TN_0x8036"/>
+			<Description textId="STD_TD_0x8036"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="64">
+			<Name textId="STD_TN_0x8040"/>
+			<Description textId="STD_TD_0x8040"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="65">
+			<Name textId="STD_TN_0x8041"/>
+			<Description textId="STD_TD_0x8041"/>
+		</ErrorType>
+		<ErrorType code="128" additionalCode="130">
+			<Name textId="STD_TN_0x8082"/>
+			<Description textId="STD_TD_0x8082"/>
+		</ErrorType>
+		<!-- 0x81/0x00 vendor specific "unspecific" -->
+		<!-- 0x81/0x01-0xFF vendor specific -->
+	</ErrorTypeCollection>
+	<EventCollection>
+		<Event code="0" type="Notification">
+			<Name textId="STD_TN_0x0000"/>
+		</Event>
+		<Event code="4096" type="Error">
+			<Name textId="STD_TN_0x1000"/>
+			<Description textId="STD_TD_0x1000"/>
+		</Event>
+		<!-- 0x1001-0x17FF reserved -->
+		<!-- 0x1800-0x18FF manufacturer / vendor specific -->
+		<!-- 0x1900-0x3FFF reserved -->
+		<Event code="16384" type="Error">
+			<Name textId="STD_TN_0x4000"/>
+			<Description textId="STD_TD_0x4000"/>
+		</Event>
+		<!-- 0x4001-0x420F reserved -->
+		<Event code="16912" type="Warning">
+			<Name textId="STD_TN_0x4210"/>
+			<Description textId="STD_TD_0x4210"/>
+		</Event>
+		<!-- 0x4211-0x421F reserved -->
+		<Event code="16928" type="Warning">
+			<Name textId="STD_TN_0x4220"/>
+			<Description textId="STD_TD_0x4220"/>
+		</Event>
+		<!-- 0x4221-0x4FFF reserved -->
+		<Event code="20480" type="Error">
+			<Name textId="STD_TN_0x5000"/>
+			<Description textId="STD_TD_0x5000"/>
+		</Event>
+		<!-- 0x5001-0x500F reserved -->
+		<Event code="20496" type="Error">
+			<Name textId="STD_TN_0x5010"/>
+			<Description textId="STD_TD_0x5010"/>
+		</Event>
+		<Event code="20497" type="Error">
+			<Name textId="STD_TN_0x5011"/>
+			<Description textId="STD_TD_0x5011"/>
+		</Event>
+		<Event code="20498" type="Warning">
+			<Name textId="STD_TN_0x5012"/>
+			<Description textId="STD_TD_0x5012"/>
+		</Event>
+		<!-- 0x5013-0x50FF reserved -->
+		<Event code="20736" type="Error">
+			<Name textId="STD_TN_0x5100"/>
+			<Description textId="STD_TD_0x5100"/>
+		</Event>
+		<Event code="20737" type="Error">
+			<Name textId="STD_TN_0x5101"/>
+			<Description textId="STD_TD_0x5101"/>
+		</Event>
+		<!-- 0x5102-0x510F reserved -->
+		<Event code="20752" type="Warning">
+			<Name textId="STD_TN_0x5110"/>
+			<Description textId="STD_TD_0x5110"/>
+		</Event>
+		<Event code="20753" type="Warning">
+			<Name textId="STD_TN_0x5111"/>
+			<Description textId="STD_TD_0x5111"/>
+		</Event>
+		<Event code="20754" type="Warning">
+			<Name textId="STD_TN_0x5112"/>
+			<Description textId="STD_TD_0x5112"/>
+		</Event>
+		<!-- 0x5113-0x5FFF reserved -->
+		<Event code="24576" type="Error">
+			<Name textId="STD_TN_0x6000"/>
+			<Description textId="STD_TD_0x6000"/>
+		</Event>
+		<!-- 0x6001-0x631F reserved -->
+		<Event code="25376" type="Error">
+			<Name textId="STD_TN_0x6320"/>
+			<Description textId="STD_TD_0x6320"/>
+		</Event>
+		<Event code="25377" type="Error">
+			<Name textId="STD_TN_0x6321"/>
+			<Description textId="STD_TD_0x6321"/>
+		</Event>
+		<!-- 0x6322-0x634F reserved -->
+		<!-- 0x6350 reserved in IO-Link specification V1.1.3
+		<Event code="25424" type="Error">
+			<Name textId="STD_TN_0x6350"/>
+			<Description textId="STD_TD_0x6350"/>
+		</Event> -->
+		<!-- 0x6351-0x76FF reserved -->
+		<Event code="30464" type="Error">
+			<Name textId="STD_TN_0x7700"/>
+			<Description textId="STD_TD_0x7700"/>
+		</Event>
+		<Event code="30465" type="Error">
+			<Name textId="STD_TN_0x7701"/>
+			<Description textId="STD_TD_0x7701"/>
+		</Event>
+		<Event code="30466" type="Error">
+			<Name textId="STD_TN_0x7702"/>
+			<Description textId="STD_TD_0x7702"/>
+		</Event>
+		<Event code="30467" type="Error">
+			<Name textId="STD_TN_0x7703"/>
+			<Description textId="STD_TD_0x7703"/>
+		</Event>
+		<Event code="30468" type="Error">
+			<Name textId="STD_TN_0x7704"/>
+			<Description textId="STD_TD_0x7704"/>
+		</Event>
+		<Event code="30469" type="Error">
+			<Name textId="STD_TN_0x7705"/>
+			<Description textId="STD_TD_0x7705"/>
+		</Event>
+		<Event code="30470" type="Error">
+			<Name textId="STD_TN_0x7706"/>
+			<Description textId="STD_TD_0x7706"/>
+		</Event>
+		<Event code="30471" type="Error">
+			<Name textId="STD_TN_0x7707"/>
+			<Description textId="STD_TD_0x7707"/>
+		</Event>
+		<Event code="30472" type="Error">
+			<Name textId="STD_TN_0x7708"/>
+			<Description textId="STD_TD_0x7708"/>
+		</Event>
+		<Event code="30473" type="Error">
+			<Name textId="STD_TN_0x7709"/>
+			<Description textId="STD_TD_0x7709"/>
+		</Event>
+		<Event code="30474" type="Error">
+			<Name textId="STD_TN_0x770A"/>
+			<Description textId="STD_TD_0x770A"/>
+		</Event>
+		<Event code="30475" type="Error">
+			<Name textId="STD_TN_0x770B"/>
+			<Description textId="STD_TD_0x770B"/>
+		</Event>
+		<Event code="30476" type="Error">
+			<Name textId="STD_TN_0x770C"/>
+			<Description textId="STD_TD_0x770C"/>
+		</Event>
+		<Event code="30477" type="Error">
+			<Name textId="STD_TN_0x770D"/>
+			<Description textId="STD_TD_0x770D"/>
+		</Event>
+		<Event code="30478" type="Error">
+			<Name textId="STD_TN_0x770E"/>
+			<Description textId="STD_TD_0x770E"/>
+		</Event>
+		<Event code="30479" type="Error">
+			<Name textId="STD_TN_0x770F"/>
+			<Description textId="STD_TD_0x770F"/>
+		</Event>
+		<Event code="30480" type="Error">
+			<Name textId="STD_TN_0x7710"/>
+			<Description textId="STD_TD_0x7710"/>
+		</Event>
+		<Event code="30481" type="Error">
+			<Name textId="STD_TN_0x7711"/>
+			<Description textId="STD_TD_0x7711"/>
+		</Event>
+		<!-- 0x7712-0x8BFF reserved -->
+		<Event code="35840" type="Error">
+			<Name textId="STD_TN_0x8C00"/>
+			<Description textId="STD_TD_0x8C00"/>
+		</Event>
+		<Event code="35841" type="Warning">
+			<Name textId="STD_TN_0x8C01"/>
+			<Description textId="STD_TD_0x8C01"/>
+		</Event>
+		<!-- 0x8C02-0x8C0F reserved -->
+		<Event code="35856" type="Warning">
+			<Name textId="STD_TN_0x8C10"/>
+			<Description textId="STD_TD_0x8C10"/>
+		</Event>
+		<!-- 0x8C11-0x8C1F reserved -->
+		<Event code="35872" type="Error">
+			<Name textId="STD_TN_0x8C20"/>
+			<Description textId="STD_TD_0x8C20"/>
+		</Event>
+		<!-- 0x8C21-0x8C2F reserved -->
+		<Event code="35888" type="Warning">
+			<Name textId="STD_TN_0x8C30"/>
+			<Description textId="STD_TD_0x8C30"/>
+		</Event>
+		<!-- 0x8C31-0x8C3F reserved -->
+		<Event code="35904" type="Warning">
+			<Name textId="STD_TN_0x8C40"/>
+			<Description textId="STD_TD_0x8C40"/>
+		</Event>
+		<Event code="35905" type="Warning">
+			<Name textId="STD_TN_0x8C41"/>
+			<Description textId="STD_TD_0x8C41"/>
+		</Event>
+		<Event code="35906" type="Warning">
+			<Name textId="STD_TN_0x8C42"/>
+			<Description textId="STD_TD_0x8C42"/>
+		</Event>
+		<!-- 0x8C43-0x8C9F reserved -->
+		<!-- 0x8CA0-0x8DFF manufacturer / vendor specific -->
+		<!-- 0x8E00-0xAFFF reserved -->
+		<!-- 0xB000-0xB0FF reserved for safety extensions -->
+		<!-- 0xB100-0xBFFF reserved for profiles -->
+		<!-- 0xC000-0xFF90 reserved -->
+		<!-- 0xFF91 SDCI specific event - Data Storage upload request -->
+		<!-- 0xFF92-0xFFAF reserved -->
+		<!-- 0xFFB0-0xFFB7 reserved for wireless extensions -->
+		<!-- 0xFFB8-0xFFFF reserved -->
+	</EventCollection>
+	<ExternalTextCollection>
+		<PrimaryLanguage xml:lang="en">
+			<Text id="STD_TN_Reserved" value="Reserved"/>
+			<!-- Variables -->
+			<Text id="STD_TN_V_DirectParameters_1" value="Direct Parameters - Page 1"/>
+			<Text id="STD_TD_V_DirectParameters_1" value="Comprises the required parameters defining the communication characteristics and identifiers for device validation."/>
+			<Text id="STD_TN_MasterCycleTime" value="Master Cycle Time"/>
+			<Text id="STD_TD_MasterCycleTime" value="Communication: Current communication cycle duration used by the master. This value defines the process data cycle."/>
+			<Text id="STD_TN_MinCycleTime" value="Min Cycle Time"/>
+			<Text id="STD_TD_MinCycleTime" value="Communication: Minimum communication cycle duration supported by the device. This value defines the lowest possible process data cycle."/>
+			<Text id="STD_TN_M-SequenceCapability" value="M-Sequence Capability"/>
+			<Text id="STD_TD_M-SequenceCapability" value="Communication: Information on the structure and the supported features of the communication messages."/>
+			<Text id="STD_TN_RevisionID" value="IO-Link Revision ID"/>
+			<Text id="STD_TD_RevisionID" value="Communication: Identifier for the currently used communication protocol revision."/>
+			<Text id="STD_TN_ProcessDataIn" value="Process Data Input Length"/>
+			<Text id="STD_TD_ProcessDataIn" value="Communication: Information on width and features of the process input data (Process Data from Device to Master)."/>
+			<Text id="STD_TN_ProcessDataOut" value="Process Data Output Length"/>
+			<Text id="STD_TD_ProcessDataOut" value="Communication: Information on width of the process output data (Process Data from Master to Device)."/>
+			<Text id="STD_TN_VendorID1" value="Vendor ID 1"/>
+			<Text id="STD_TD_VendorID1" value="Identification: Highest octet of the Vendor ID. Combined with the parameter Vendor ID 2, this parameter defines the 16-bit value of the unique Vendor ID as assigned by the IO-Link Community."/>
+			<Text id="STD_TN_VendorID2" value="Vendor ID 2"/>
+			<Text id="STD_TD_VendorID2" value="Identification: Lowest octet of the Vendor ID. Combined with the parameter Vendor ID 1, this parameter defines the 16-bit value of the unique Vendor ID as assigned by the IO-Link Community."/>
+			<Text id="STD_TN_DeviceID1" value="Device ID 1"/>
+			<Text id="STD_TD_DeviceID1" value="Identification: Highest octet of the Device ID. Combined with the parameters Device ID 2 and 3, this parameter defines the 24-bit value of the vendor-specific Device ID."/>
+			<Text id="STD_TN_DeviceID2" value="Device ID 2"/>
+			<Text id="STD_TD_DeviceID2" value="Identification: Middle octet of the Device ID. Combined with the parameters Device ID 1 and 3, this parameter defines the 24-bit value of the vendor-specific Device ID."/>
+			<Text id="STD_TN_DeviceID3" value="Device ID 3"/>
+			<Text id="STD_TD_DeviceID3" value="Identification: Lowest octet of the Device ID. Combined with the parameters Device ID 1 and 2, this parameter defines the 24-bit value of the vendor-specific Device ID."/>
+			<Text id="STD_TN_SystemCommand_Sub16" value="System Command"/>
+			<Text id="STD_TD_SystemCommand_Sub16" value="Application: Command interface for devices without ISDU support. Validity and execution of commands are not confirmed."/>
+			<Text id="STD_TN_V_DirectParameters_2" value="Direct Parameters - Page 2"/>
+			<Text id="STD_TD_V_DirectParameters_2" value="A set of parameters for devices without ISDU support."/>
+			<Text id="STD_TN_DeviceSpecific_1" value="Device-specific Parameter 1"/>
+			<Text id="STD_TN_DeviceSpecific_2" value="Device-specific Parameter 2"/>
+			<Text id="STD_TN_DeviceSpecific_3" value="Device-specific Parameter 3"/>
+			<Text id="STD_TN_DeviceSpecific_4" value="Device-specific Parameter 4"/>
+			<Text id="STD_TN_DeviceSpecific_5" value="Device-specific Parameter 5"/>
+			<Text id="STD_TN_DeviceSpecific_6" value="Device-specific Parameter 6"/>
+			<Text id="STD_TN_DeviceSpecific_7" value="Device-specific Parameter 7"/>
+			<Text id="STD_TN_DeviceSpecific_8" value="Device-specific Parameter 8"/>
+			<Text id="STD_TN_DeviceSpecific_9" value="Device-specific Parameter 9"/>
+			<Text id="STD_TN_DeviceSpecific_10" value="Device-specific Parameter 10"/>
+			<Text id="STD_TN_DeviceSpecific_11" value="Device-specific Parameter 11"/>
+			<Text id="STD_TN_DeviceSpecific_12" value="Device-specific Parameter 12"/>
+			<Text id="STD_TN_DeviceSpecific_13" value="Device-specific Parameter 13"/>
+			<Text id="STD_TN_DeviceSpecific_14" value="Device-specific Parameter 14"/>
+			<Text id="STD_TN_DeviceSpecific_15" value="Device-specific Parameter 15"/>
+			<Text id="STD_TN_DeviceSpecific_16" value="Device-specific Parameter 16"/>
+			<Text id="STD_TN_V_SystemCommand" value="System Command"/>
+			<Text id="STD_TD_V_SystemCommand" value="Command interface for applications. A positive acknowledge indicates the complete and correct finalization of the requested function."/>
+			<Text id="STD_TN_SystemCommand_DeviceReset" value="Device Reset"/>
+			<Text id="STD_TN_SystemCommand_ApplicationReset" value="Application Reset"/>
+			<Text id="STD_TN_SystemCommand_RestoreFactorySettings" value="Restore Factory Settings"/>
+			<Text id="STD_TN_SystemCommand_BackToBox" value="Back-to-box"/>
+			<Text id="STD_TN_V_DeviceAccessLocks" value="Device Access Locks"/>
+			<Text id="STD_TD_V_DeviceAccessLocks" value="The access to the device parameters can be restricted by setting appropriate flags within this parameter."/>
+			<Text id="STD_TN_ParameterAccess" value="Parameter Write Access"/>
+			<Text id="STD_TD_ParameterAccess" value="This lock prevents the write access to all read/write parameters of the device except for the parameter 'Device Access Locks'."/>
+			<Text id="STD_TN_DataStorage" value="Data Storage"/>
+			<Text id="STD_TD_DataStorage" value="This lock prevents the write access to the device parameters via the data storage mechanism."/>
+			<Text id="STD_TN_LocalParameterization" value="Local Parameterization"/>
+			<Text id="STD_TD_LocalParameterization" value="This lock prevents the device settings from being changed via local operating elements on the device."/>
+			<Text id="STD_TN_LocalUserInterface" value="Local User Interface"/>
+			<Text id="STD_TD_LocalUserInterface" value="This lock prevents the access to the device settings and display via a local user interface. The user interface is disabled."/>
+			<Text id="STD_TN_locked" value="Locked"/>
+			<Text id="STD_TN_unlocked" value="Unlocked"/>
+			<Text id="STD_TN_V_VendorName" value="Vendor Name"/>
+			<Text id="STD_TD_V_VendorName" value="The vendor name that is assigned to a Vendor ID."/>
+			<Text id="STD_TN_V_VendorText" value="Vendor Text"/>
+			<Text id="STD_TD_V_VendorText" value="Additional information about the vendor."/>
+			<Text id="STD_TN_V_ProductName" value="Product Name"/>
+			<Text id="STD_TD_V_ProductName" value="Complete product name."/>
+			<Text id="STD_TN_V_ProductID" value="Product ID"/>
+			<Text id="STD_TD_V_ProductID" value="Vendor-specific product or type identification (e.g., item number or model number)."/>
+			<Text id="STD_TN_V_ProductText" value="Product Text"/>
+			<Text id="STD_TD_V_ProductText" value="Additional product information for the device."/>
+			<Text id="STD_TN_V_SerialNumber" value="Serial Number"/>
+			<Text id="STD_TD_V_SerialNumber" value="Unique, vendor-specific identifier of the individual device."/>
+			<Text id="STD_TN_V_HardwareRevision" value="Hardware Revision"/>
+			<Text id="STD_TD_V_HardwareRevision" value="Unique, vendor-specific identifier of the hardware revision of the individual device."/>
+			<Text id="STD_TN_V_FirmwareRevision" value="Firmware Revision"/>
+			<Text id="STD_TD_V_FirmwareRevision" value="Unique, vendor-specific identifier of the firmware revision of the individual device."/>
+			<Text id="STD_TN_V_ApplicationSpecificTag" value="Application-specific Tag"/>
+			<Text id="STD_TD_V_ApplicationSpecificTag" value="Possibility to mark a device with user- or application-specific information."/>
+			<Text id="STD_TN_V_ErrorCount" value="Error Count"/>
+			<Text id="STD_TD_V_ErrorCount" value="Number of errors that occurred in the technology-specific application since power on or restart."/>
+			<Text id="STD_TN_V_DeviceStatus" value="Device Status"/>
+			<Text id="STD_TD_V_DeviceStatus" value="Indicator for the current device condition and diagnosis state."/>
+			<Text id="STD_TN_DeviceStatus_OK" value="Device is OK"/>
+			<Text id="STD_TN_DeviceStatus_MaintenanceRequired" value="Maintenance required"/>
+			<Text id="STD_TN_DeviceStatus_OutOfSpecification" value="Out of specification"/>
+			<Text id="STD_TN_DeviceStatus_FunctionalCheck" value="Functional check"/>
+			<Text id="STD_TN_DeviceStatus_Failure" value="Failure"/>
+			<Text id="STD_TN_V_DetailedDeviceStatus" value="Detailed Device Status"/>
+			<Text id="STD_TD_V_DetailedDeviceStatus" value="List of all currently pending events in the device."/>
+			<Text id="STD_TN_V_ProcessDataInput" value="PD Input"/>
+			<Text id="STD_TD_V_ProcessDataInput" value="Last valid process input data of the device."/>
+			<Text id="STD_TN_V_ProcessDataOutput" value="PD Output"/>
+			<Text id="STD_TD_V_ProcessDataOutput" value="Last valid process output data written to the device."/>
+			<Text id="STD_TN_V_OffsetTime" value="Offset Time"/>
+			<Text id="STD_TD_V_OffsetTime" value="Synchronizes the technology-specific application on the communication cycles with an adjustable offset time. The offset time can be set according to cycle time specifications (parameter 'Min Cycle Time')."/>
+			<!-- ErrorTypes -->
+			<Text id="STD_TN_0x8000" value="Device application error - no details"/>
+			<Text id="STD_TD_0x8000" value="Service was denied by the technology-specific application. No detailed root-cause information is available."/>
+			<Text id="STD_TN_0x8011" value="Index not available"/>
+			<Text id="STD_TD_0x8011" value="Read or write access attempt to a non-existing index."/>
+			<Text id="STD_TN_0x8012" value="Subindex not available"/>
+			<Text id="STD_TD_0x8012" value="Read or write access attempt to a non-existing subindex of an existing index."/>
+			<Text id="STD_TN_0x8020" value="Service temporarily not available"/>
+			<Text id="STD_TD_0x8020" value="Parameter not accessible due to the current state of the technology-specific application."/>
+			<Text id="STD_TN_0x8021" value="Service temporarily unavailable - local control"/>
+			<Text id="STD_TD_0x8021" value="Parameter not accessible. The device is currently in an ongoing, locally controlled operation."/>
+			<Text id="STD_TN_0x8022" value="Service temporarily unavailable - device control"/>
+			<Text id="STD_TD_0x8022" value="Parameter not accessible. The technology-specific application is currently in a remotely triggered operation."/>
+			<Text id="STD_TN_0x8023" value="Access denied"/>
+			<Text id="STD_TD_0x8023" value="Write access to a read-only parameter or read access to write-only parameter."/>
+			<Text id="STD_TN_0x8030" value="Parameter value out of range"/>
+			<Text id="STD_TD_0x8030" value="Written parameter value is outside of the permitted value range."/>
+			<Text id="STD_TN_0x8031" value="Parameter value above limit"/>
+			<Text id="STD_TD_0x8031" value="Written parameter value is above its specified value range."/>
+			<Text id="STD_TN_0x8032" value="Parameter value below limit"/>
+			<Text id="STD_TD_0x8032" value="Written parameter value is below its specified value range."/>
+			<Text id="STD_TN_0x8033" value="Parameter length overrun"/>
+			<Text id="STD_TD_0x8033" value="Written parameter is longer than specified."/>
+			<Text id="STD_TN_0x8034" value="Parameter length underrun"/>
+			<Text id="STD_TD_0x8034" value="Written parameter is shorter than specified."/>
+			<Text id="STD_TN_0x8035" value="Function unavailable"/>
+			<Text id="STD_TD_0x8035" value="Written command is not supported by the technology-specific application."/>
+			<Text id="STD_TN_0x8036" value="Function temporarily unavailable"/>
+			<Text id="STD_TD_0x8036" value="Written command is unavailable due to the current state of the technology-specific application."/>
+			<Text id="STD_TN_0x8040" value="Invalid parameter set"/>
+			<Text id="STD_TD_0x8040" value="Written single parameter value collides with other existing parameter settings."/>
+			<Text id="STD_TN_0x8041" value="Inconsistent parameter set"/>
+			<Text id="STD_TD_0x8041" value="Parameter set inconsistencies at the end of block parameter transfer. Device plausibility check failed."/>
+			<Text id="STD_TN_0x8082" value="Application not ready"/>
+			<Text id="STD_TD_0x8082" value="Read or write access denied. The technology-specific application is temporarily unavailable."/>
+			<!-- Events -->
+			<Text id="STD_TN_0x0000" value="No malfunction"/>
+			<Text id="STD_TN_0x1000" value="General malfunction"/>
+			<Text id="STD_TD_0x1000" value="Unknown error"/>
+			<Text id="STD_TN_0x4000" value="Temperature fault"/>
+			<Text id="STD_TD_0x4000" value="Overload"/>
+			<Text id="STD_TN_0x4210" value="Device temperature overrun"/>
+			<Text id="STD_TD_0x4210" value="Clear source of heat"/>
+			<Text id="STD_TN_0x4220" value="Device temperature underrun"/>
+			<Text id="STD_TD_0x4220" value="Insulate device"/>
+			<Text id="STD_TN_0x5000" value="Device hardware fault"/>
+			<Text id="STD_TD_0x5000" value="Exchange device"/>
+			<Text id="STD_TN_0x5010" value="Component malfunction"/>
+			<Text id="STD_TD_0x5010" value="Repair or exchange"/>
+			<Text id="STD_TN_0x5011" value="Non-volatile memory loss"/>
+			<Text id="STD_TD_0x5011" value="Check batteries"/>
+			<Text id="STD_TN_0x5012" value="Batteries low"/>
+			<Text id="STD_TD_0x5012" value="Exchange batteries"/>
+			<Text id="STD_TN_0x5100" value="General power supply fault"/>
+			<Text id="STD_TD_0x5100" value="Check availability"/>
+			<Text id="STD_TN_0x5101" value="Fuse blown or open"/>
+			<Text id="STD_TD_0x5101" value="Check fuse switch or exchange fuse"/>
+			<Text id="STD_TN_0x5110" value="Primary supply voltage overrun"/>
+			<Text id="STD_TD_0x5110" value="Check valid voltage range"/>
+			<Text id="STD_TN_0x5111" value="Primary supply voltage underrun"/>
+			<Text id="STD_TD_0x5111" value="Check valid voltage range"/>
+			<Text id="STD_TN_0x5112" value="Secondary supply voltage fault (Port Class B)"/>
+			<Text id="STD_TD_0x5112" value="Check valid voltage range"/>
+			<Text id="STD_TN_0x6000" value="Device software fault"/>
+			<Text id="STD_TD_0x6000" value="Check firmware revision"/>
+			<Text id="STD_TN_0x6320" value="Parameter error"/>
+			<Text id="STD_TD_0x6320" value="Check datasheet and values"/>
+			<Text id="STD_TN_0x6321" value="Parameter missing"/>
+			<Text id="STD_TD_0x6321" value="Check datasheet"/>
+			<!-- Event 6350 - reserved in IO-Link specification V1.1.3			
+			<Text id="STD_TN_0x6350" value="Parameter changed"/>
+			<Text id="STD_TD_0x6350" value="Check configuration"/> -->
+			<Text id="STD_TN_0x7700" value="Wire break of a subordinate device"/>
+			<Text id="STD_TD_0x7700" value="Check installation"/>
+			<Text id="STD_TN_0x7701" value="Wire break of subordinate device 1"/>
+			<Text id="STD_TD_0x7701" value="Check installation"/>
+			<Text id="STD_TN_0x7702" value="Wire break of subordinate device 2"/>
+			<Text id="STD_TD_0x7702" value="Check installation"/>
+			<Text id="STD_TN_0x7703" value="Wire break of subordinate device 3"/>
+			<Text id="STD_TD_0x7703" value="Check installation"/>
+			<Text id="STD_TN_0x7704" value="Wire break of subordinate device 4"/>
+			<Text id="STD_TD_0x7704" value="Check installation"/>
+			<Text id="STD_TN_0x7705" value="Wire break of subordinate device 5"/>
+			<Text id="STD_TD_0x7705" value="Check installation"/>
+			<Text id="STD_TN_0x7706" value="Wire break of subordinate device 6"/>
+			<Text id="STD_TD_0x7706" value="Check installation"/>
+			<Text id="STD_TN_0x7707" value="Wire break of subordinate device 7"/>
+			<Text id="STD_TD_0x7707" value="Check installation"/>
+			<Text id="STD_TN_0x7708" value="Wire break of subordinate device 8"/>
+			<Text id="STD_TD_0x7708" value="Check installation"/>
+			<Text id="STD_TN_0x7709" value="Wire break of subordinate device 9"/>
+			<Text id="STD_TD_0x7709" value="Check installation"/>
+			<Text id="STD_TN_0x770A" value="Wire break of subordinate device 10"/>
+			<Text id="STD_TD_0x770A" value="Check installation"/>
+			<Text id="STD_TN_0x770B" value="Wire break of subordinate device 11"/>
+			<Text id="STD_TD_0x770B" value="Check installation"/>
+			<Text id="STD_TN_0x770C" value="Wire break of subordinate device 12"/>
+			<Text id="STD_TD_0x770C" value="Check installation"/>
+			<Text id="STD_TN_0x770D" value="Wire break of subordinate device 13"/>
+			<Text id="STD_TD_0x770D" value="Check installation"/>
+			<Text id="STD_TN_0x770E" value="Wire break of subordinate device 14"/>
+			<Text id="STD_TD_0x770E" value="Check installation"/>
+			<Text id="STD_TN_0x770F" value="Wire break of subordinate device 15"/>
+			<Text id="STD_TD_0x770F" value="Check installation"/>
+			<Text id="STD_TN_0x7710" value="Short circuit"/>
+			<Text id="STD_TD_0x7710" value="Check installation"/>
+			<Text id="STD_TN_0x7711" value="Ground fault"/>
+			<Text id="STD_TD_0x7711" value="Check installation"/>
+			<Text id="STD_TN_0x8C00" value="Technology-specific application fault"/>
+			<Text id="STD_TD_0x8C00" value="Reset device"/>
+			<Text id="STD_TN_0x8C01" value="Simulation active"/>
+			<Text id="STD_TD_0x8C01" value="Check operating mode"/>
+			<Text id="STD_TN_0x8C10" value="Process variable range overrun"/>
+			<Text id="STD_TD_0x8C10" value="Process data uncertain"/>
+			<Text id="STD_TN_0x8C20" value="Measurement range exceeded"/>
+			<Text id="STD_TD_0x8C20" value="Check application"/>
+			<Text id="STD_TN_0x8C30" value="Process variable range underrun"/>
+			<Text id="STD_TD_0x8C30" value="Process data uncertain"/>
+			<Text id="STD_TN_0x8C40" value="Maintenance required - Cleaning"/>
+			<Text id="STD_TD_0x8C40" value="Clean device"/>
+			<Text id="STD_TN_0x8C41" value="Maintenance required - Refill"/>
+			<Text id="STD_TD_0x8C41" value="Refill device"/>
+			<Text id="STD_TN_0x8C42" value="Maintenance required - Wear and tear"/>
+			<Text id="STD_TD_0x8C42" value="Exchange wear and tear parts"/>
+		</PrimaryLanguage>
+	</ExternalTextCollection>
+	<Stamp crc="777176496"><Checker name="IODD-Checker V1.1.5" version="V1.1.5.0"/></Stamp>
+</IODDStandardDefinitions>
+</script>
+
+<script>
+"use strict";
+/* ======================================================================
+   IODD Doc Generator – browser port of IODD_Doc_Generator.sln
+   (Form1 + IODD10parser.clsIODD10parser + IODD11Parser.clsIODD11parser
+    + IolMasterDefinitions). Output HTML mirrors the original generator.
+   ====================================================================== */
+
+const CRLF = "\r\n";
+const XSI_NS = "http://www.w3.org/2001/XMLSchema-instance";
+
+/* ---------- IO-Link master definitions (IOLDef/*.iolmstr) ---------- */
+const BUILTIN_MASTERS = [
+  { manufacturer: "Balluff", model: "BNI00HM", ports: [
+    { name: "Port0", inByteCount: 32, inByteStart: 8,   outByteCount: 32, outByteStart: 6 },
+    { name: "Port1", inByteCount: 32, inByteStart: 55,  outByteCount: 32, outByteStart: 38 },
+    { name: "Port2", inByteCount: 32, inByteStart: 104, outByteCount: 32, outByteStart: 70 },
+    { name: "Port3", inByteCount: 32, inByteStart: 152, outByteCount: 32, outByteStart: 102 },
+    { name: "Port4", inByteCount: 32, inByteStart: 200, outByteCount: 32, outByteStart: 134 },
+    { name: "Port5", inByteCount: 32, inByteStart: 248, outByteCount: 32, outByteStart: 166 },
+    { name: "Port6", inByteCount: 32, inByteStart: 296, outByteCount: 32, outByteStart: 198 },
+    { name: "Port7", inByteCount: 32, inByteStart: 344, outByteCount: 32, outByteStart: 230 } ] },
+  { manufacturer: "Murr", model: "54631", ports: [
+    { name: "X0", inByteCount: 32, inByteStart: 10,  outByteCount: 32, outByteStart: 2 },
+    { name: "X1", inByteCount: 32, inByteStart: 50,  outByteCount: 32, outByteStart: 34 },
+    { name: "X2", inByteCount: 32, inByteStart: 90,  outByteCount: 32, outByteStart: 66 },
+    { name: "X3", inByteCount: 32, inByteStart: 130, outByteCount: 32, outByteStart: 98 },
+    { name: "X4", inByteCount: 32, inByteStart: 170, outByteCount: 32, outByteStart: 130 },
+    { name: "X5", inByteCount: 32, inByteStart: 210, outByteCount: 32, outByteStart: 162 },
+    { name: "X6", inByteCount: 32, inByteStart: 250, outByteCount: 32, outByteStart: 194 },
+    { name: "X7", inByteCount: 32, inByteStart: 290, outByteCount: 32, outByteStart: 226 } ] },
+  { manufacturer: "Stride", model: "SIOL-EI8B", ports: [
+    { name: "X0", inByteCount: 32, inByteStart: 10,  outByteCount: 32, outByteStart: 2 },
+    { name: "X1", inByteCount: 32, inByteStart: 50,  outByteCount: 32, outByteStart: 34 },
+    { name: "X2", inByteCount: 32, inByteStart: 90,  outByteCount: 32, outByteStart: 66 },
+    { name: "X3", inByteCount: 32, inByteStart: 130, outByteCount: 32, outByteStart: 98 },
+    { name: "X4", inByteCount: 32, inByteStart: 170, outByteCount: 32, outByteStart: 130 },
+    { name: "X5", inByteCount: 32, inByteStart: 210, outByteCount: 32, outByteStart: 162 },
+    { name: "X6", inByteCount: 32, inByteStart: 250, outByteCount: 32, outByteStart: 194 },
+    { name: "X7", inByteCount: 32, inByteStart: 290, outByteCount: 32, outByteStart: 226 } ] }
+];
+
+/* IOLMaster.tostring() */
+function masterToString(m) {
+  if (m.ports && m.ports.length > 0) return [m.manufacturer, m.model, m.ports.length + " ports"].join(", ");
+  if (!m.model || !String(m.model).trim()) return String(m.manufacturer);
+  return [m.manufacturer, m.model].join(", ");
+}
+/* portInfo.tostring() */
+function portToString(p) { return (p.name && String(p.name).trim()) ? p.name : "no name yet"; }
+
+/* ---------- small helpers ---------- */
+function escText(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function escAttr(s) { return escText(s).replace(/"/g, "&quot;"); }
+function kids(el, name) {
+  const out = [];
+  if (!el) return out;
+  for (const c of el.children) if (c.localName === name) out.push(c);
+  return out;
+}
+function kid(el, name) {
+  if (!el) return null;
+  for (const c of el.children) if (c.localName === name) return c;
+  return null;
+}
+function kidAny(el, names) {
+  if (!el) return null;
+  for (const c of el.children) if (names.includes(c.localName)) return c;
+  return null;
+}
+function path(el, ...names) { let cur = el; for (const n of names) { cur = kid(cur, n); if (!cur) return null; } return cur; }
+function attr(el, name) { return (el && el.hasAttribute(name)) ? el.getAttribute(name) : null; }
+function xmlBool(v) { if (v == null) return false; v = String(v).trim(); return v === "true" || v === "1"; }
+function uintStr(v) { /* numeric attribute -> .NET integer ToString */
+  if (v == null) return "0";
+  const s = String(v).trim();
+  try { return BigInt(s.replace(/^\+/, "")).toString(); } catch (e) { return s; }
+}
+/* System.Single.ToString() on .NET Framework (general format, 7 significant digits) */
+function singleStr(v) {
+  const f = Math.fround(parseFloat(String(v).trim()));
+  if (Number.isNaN(f)) return "NaN";
+  if (f === Infinity) return "Infinity";
+  if (f === -Infinity) return "-Infinity";
+  if (f === 0) return "0";
+  const neg = f < 0;
+  const ex = Math.abs(f).toExponential(6);           // d.dddddde±x
+  let [mant, e] = ex.split("e");
+  let exp = parseInt(e, 10);
+  let digits = mant.replace(".", "").replace(/0+$/, "");
+  if (digits === "") digits = "0";
+  let out;
+  if (exp >= 7 || exp < -5) {
+    out = digits[0] + (digits.length > 1 ? "." + digits.slice(1) : "");
+    const ae = Math.abs(exp);
+    out += "E" + (exp < 0 ? "-" : "+") + (ae < 10 ? "0" + ae : String(ae));
+  } else if (exp < 0) {
+    out = "0." + "0".repeat(-exp - 1) + digits;
+  } else {
+    if (digits.length <= exp + 1) out = digits + "0".repeat(exp + 1 - digits.length);
+    else out = digits.slice(0, exp + 1) + "." + digits.slice(exp + 1);
+  }
+  return (neg ? "-" : "") + out;
+}
+function boolStr(v) { return xmlBool(v) ? "True" : "False"; }
+function hexUpper(n) { return (Number(n) >>> 0).toString(16).toUpperCase(); }
+/* VB CStr(Date) for en-US: M/d/yyyy when the time part is midnight */
+function vbDateStr(v) {
+  if (!v) return "1/1/0001";
+  const m = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return String(v);
+  const d = parseInt(m[3], 10) + "", mo = parseInt(m[2], 10) + "", y = m[1];
+  let s = mo + "/" + d + "/" + y;
+  if (m[4] && (m[4] !== "00" || m[5] !== "00" || (m[6] && m[6] !== "00"))) {
+    let h = parseInt(m[4], 10); const ap = h >= 12 ? "PM" : "AM"; h = h % 12; if (h === 0) h = 12;
+    s += " " + h + ":" + m[5] + ":" + (m[6] || "00") + " " + ap;
+  }
+  return s;
+}
+function fileNameWithoutExtension(name) { const b = String(name).split(/[\\/]/).pop(); const i = b.lastIndexOf("."); return i > 0 ? b.slice(0, i) : b; }
+function cmpStr(a, b) { a = String(a ?? ""); b = String(b ?? ""); const al = a.toLowerCase(), bl = b.toLowerCase(); return al < bl ? -1 : al > bl ? 1 : 0; }
+function stableSort(arr, cmp) { return arr.map((v, i) => [v, i]).sort((x, y) => cmp(x[0], y[0]) || (x[1] - y[1])).map(x => x[0]); }
+
+/* Element type name as the .NET XmlSerializer would materialise it */
+function typeName(el) {
+  if (!el) return "";
+  if (el.localName === "DatatypeRef") return "DatatypeRefT";
+  let t = el.getAttributeNS(XSI_NS, "type") || el.getAttribute("xsi:type") || "";
+  const i = t.indexOf(":"); if (i >= 0) t = t.slice(i + 1);
+  return t;
+}
+
+/* colorSchemer */
+class ColorSchemer {
+  constructor(clrs) { this.lst = clrs.slice(); this.idx = 0; }
+  getColor() { const c = this.lst[this.idx]; if (this.idx === this.lst.length - 1) this.idx = 0; else this.idx++; return c; }
+  getBaseColor() { return this.lst[0]; }
+}
+
+/* htmlTd(content, colspan, rowspan, paddingVertical, paddingHorizontal, center, color, omitBorder) */
+function htmlTd(content, colspan = 1, rowspan = 1, pv = 0, ph = 0, center = false, color = "", omitBorder = false) {
+  let s = "<td";
+  if (colspan > 1) s += ' colspan="' + colspan + '"';
+  if (rowspan > 1) s += ' rowspan="' + rowspan + '"';
+  const st = ["padding: " + pv + "px " + ph + "px"];
+  if (center) st.push("text-align: center");
+  if (color !== "") st.push("background: " + color);
+  if (omitBorder) st.push("border:none");
+  s += ' style="' + escAttr(st.join(";")) + '">';
+  s += String(content ?? "").split(CRLF).join("<br>");
+  return s + "</td>\n";
+}
+function getTrWithTds(cells) {
+  let s = "<tr>\n";
+  for (const c of cells) s += "  <td>" + escText(c) + "</td>\n";
+  return s + "</tr>\n";
+}
+
+/* ======================================================================
+   Parser (clsIODD11parser / clsIODD10parser)
+   ====================================================================== */
+class IoddParser {
+  /**
+   * @param {Document} doc     parsed IODD
+   * @param {string} filename  file name of the IODD xml
+   * @param {boolean} v11      true = IODD 1.1 parser, false = IODD 1.0 parser
+   * @param {object} opt       {css, masterPortInfo, masterInfo, stdDefs (Document), images (fn name->base64)}
+   */
+  constructor(doc, filename, v11, opt) {
+    this.doc = doc; this.root = doc.documentElement; this.v11 = v11;
+    this.cssStyling = opt.css || "";
+    this.masterPortinfo = opt.masterPortInfo || null;
+    this.masterInfo = opt.masterInfo || null;
+    this.stdDefs = v11 ? opt.stdDefs : null;
+    this.getImage = opt.images || (() => null);
+    this.filename = filename;
+
+    this.populateDictionaries();
+    this.populateDeviceInfo(filename);
+    this.generateVariableTable();
+    this.generateTables();
+    this.populateEventsAndErrorTable();
+    this.currentOutput = this.getSvgByteMapExtended();
+  }
+
+  get profileBody() { return kid(this.root, "ProfileBody"); }
+  get deviceFunction() { return kid(this.profileBody, "DeviceFunction"); }
+  get deviceIdentity() { return kid(this.profileBody, "DeviceIdentity"); }
+
+  getTextRef(key, def = "") { return this.texts.has(key) ? this.texts.get(key) : def; }
+  textIdOf(el) { return el ? attr(el, "textId") : null; }
+  getTextIdFailsafe(el) { if (!el) return "Nothing"; const t = attr(el, "textId"); return t == null ? "Nothing" : t; }
+  nameText(el) { return this.getTextRef(this.textIdOf(kid(el, "Name"))); }
+
+  populateDictionaries() {
+    const df = this.deviceFunction;
+    const vc = kid(df, "VariableCollection");
+    this.variables = new Map();
+    for (const v of kids(vc, "Variable")) if (!this.variables.has(attr(v, "id"))) this.variables.set(attr(v, "id"), v);
+
+    this.directParamOverlay = new Map();
+    if (this.v11) {
+      const dpo = kid(vc, "DirectParameterOverlay");
+      if (dpo) this.directParamOverlay.set(attr(dpo, "id"), dpo);
+    }
+
+    this.texts = new Map();
+    const pl = path(this.root, "ExternalTextCollection", "PrimaryLanguage");
+    for (const t of kids(pl, "Text")) if (!this.texts.has(attr(t, "id"))) this.texts.set(attr(t, "id"), attr(t, "value") ?? "");
+
+    this.stdEvents = new Map(); this.stdErrors = new Map();
+    if (this.v11 && this.stdDefs) {
+      const sroot = this.stdDefs.documentElement;
+      const spl = path(sroot, "ExternalTextCollection", "PrimaryLanguage");
+      for (const t of kids(spl, "Text")) if (!this.texts.has(attr(t, "id"))) this.texts.set(attr(t, "id"), attr(t, "value") ?? "");
+      for (const e of kids(kid(sroot, "EventCollection"), "Event")) {
+        const c = uintStr(attr(e, "code")); if (!this.stdEvents.has(c)) this.stdEvents.set(c, e);
+      }
+      for (const e of kids(kid(sroot, "ErrorTypeCollection"), "ErrorType")) {
+        const c = uintStr(attr(e, "additionalCode")); if (!this.stdErrors.has(c)) this.stdErrors.set(c, e);
+      }
+    }
+
+    this.processData = kids(kid(df, "ProcessDataCollection"), "ProcessData");
+
+    this.datatypes = new Map();
+    for (const d of kids(kid(df, "DatatypeCollection"), "Datatype")) if (!this.datatypes.has(attr(d, "id"))) this.datatypes.set(attr(d, "id"), d);
+  }
+
+  imageB64(rel) { if (!rel) return null; return this.getImage(rel); }
+
+  populateDeviceInfo(filename) {
+    const di = this.deviceIdentity;
+    const dvs = kids(kid(di, "DeviceVariantCollection"), "DeviceVariant");
+    const dv0 = dvs[0] || null;
+    const docInfo = kid(this.root, "DocumentInfo");
+    const cnp = kid(this.root, "CommNetworkProfile");
+    const phys = path(cnp, "TransportLayers", "PhysicalLayer");
+    const info = this.devInfo = {};
+    info.filename = filename;
+    info.version = attr(docInfo, "version") ?? "";
+    info.releaseDate = vbDateStr(attr(docInfo, "releaseDate"));
+    info.vendorId = uintStr(attr(di, "vendorId"));
+    info.vendorName = attr(di, "vendorName") ?? "";
+    info.deviceId = uintStr(attr(di, "deviceId"));
+    info.additionalDeviceIds = "";
+    if (this.v11) {
+      const add = attr(di, "additionalDeviceIds");
+      if (add != null) info.additionalDeviceIds = add.trim().split(/\s+/).filter(Boolean).map(uintStr).join(CRLF);
+      info.deviceName = this.getTextRef(this.textIdOf(kid(di, "DeviceName")));
+      info.deviceFamily = this.getTextRef(this.textIdOf(kid(di, "DeviceFamily")));
+      info.description = this.getTextRef(this.textIdOf(kid(dv0, "Description")));
+    } else {
+      info.deviceName = this.getTextRef(this.textIdOf(kid(dv0, "ProductName")));
+      info.description = this.getTextRef(this.textIdOf(kid(dv0, "ProductText")));
+    }
+    info.iolinkRevision = attr(cnp, "iolinkRevision") ?? "";
+    info.bitrate = (this.v11 ? attr(phys, "bitrate") : attr(phys, "baudrate")) ?? "";
+    info.minCycleTime = (Number(uintStr(attr(phys, "minCycleTime"))) / 1000) + "ms";
+    info.sioSupported = xmlBool(attr(phys, "sioSupported")) ? "Yes" : "No";
+    if (this.v11) {
+      const feat = kid(this.deviceFunction, "Features");
+      info.blockParameter = xmlBool(attr(feat, "blockParameter")) ? "Yes" : "No";
+      info.dataStorage = xmlBool(attr(feat, "dataStorage")) ? "Yes" : "No";
+      info.deviceVariants = dvs.map(v => ({
+        productId: attr(v, "productId") ?? "",
+        deviceSymbol: (attr(v, "deviceSymbol") != null ? this.imageB64(attr(v, "deviceSymbol")) : null) ?? "",
+        name: this.getTextRef(this.textIdOf(kid(v, "Name"))),
+        description: this.getTextRef(this.textIdOf(kid(v, "Description")))
+      }));
+    }
+    const logo = kid(di, "VendorLogo");
+    info.logo = logo ? (this.imageB64(attr(logo, "name")) ?? "") : "";
+    info.deviceSymbol = (dv0 && attr(dv0, "deviceSymbol") != null) ? (this.imageB64(attr(dv0, "deviceSymbol")) ?? "") : "";
+  }
+
+  /* ---- TypeInfo helpers ---- */
+  newTi() { return { itemName: "", itemBO: "", itemBL: "", itemType: "", itemVals: "", itemMin: "", itemMax: "" }; }
+
+  resolve(itemEl) {
+    if (itemEl && itemEl.localName === "DatatypeRef") {
+      const id = attr(itemEl, "datatypeId");
+      if (this.datatypes.has(id)) return this.datatypes.get(id);
+    }
+    return itemEl;
+  }
+
+  /* getTableVarItemDataObj */
+  getTableVarItemDataObj(itm, defaultValue = "") {
+    const ti = this.newTi();
+    if (!itm) return ti;
+    const tn = typeName(itm);
+    if (tn === "UIntegerT" || tn === "IntegerT" || tn === "RecordT") ti.itemBL = uintStr(attr(itm, "bitLength"));
+    else if (tn.toUpperCase() === "FLOAT32T") ti.itemBL = "32";
+    else if (tn === "StringT" || tn === "OctetStringT") ti.itemBL = String(parseInt(uintStr(attr(itm, "fixedLength")), 10) * 8);
+    else ti.itemBL = "";
+    ti.itemType = tn;
+    ti.itemMin = ""; ti.itemMax = "";
+    const dv = defaultValue ?? "";
+    const hasDef = dv.trim() !== "";
+    const lst = [];
+    if (tn === "BooleanT") {
+      for (const sv of kids(itm, "SingleValue")) {
+        let str = boolStr(attr(sv, "value"));
+        const nm = kid(sv, "Name");
+        if (nm) str += " = " + this.getTextRef(attr(nm, "textId"));
+        if (hasDef && dv === boolStr(attr(sv, "value"))) str += " (Default)";
+        lst.push(str);
+      }
+    } else if (tn === "UIntegerT" || tn === "IntegerT" || tn === "Float32T") {
+      const fmt = tn === "Float32T" ? singleStr : uintStr;
+      for (const it of itm.children) {
+        let str = "";
+        const nm = kid(it, "Name");
+        if (it.localName === "ValueRange") {
+          const lo = fmt(attr(it, "lowerValue") ?? "0"), up = fmt(attr(it, "upperValue") ?? "0");
+          ti.itemMin = lo; ti.itemMax = up;
+          str = lo + " .. " + up;
+          if (nm) str += " = " + this.getTextRef(attr(nm, "textId"));
+          if (hasDef) str += CRLF + " (Default: " + dv + ")";
+        } else if (it.localName === "SingleValue") {
+          const v = fmt(attr(it, "value") ?? "0");
+          str = v;
+          if (nm) str += " = " + this.getTextRef(attr(nm, "textId"));
+          if (hasDef && dv === v) str += " (Default)";
+        } else continue;
+        lst.push(str);
+      }
+    }
+    ti.itemVals = lst.join(CRLF);
+    return ti;
+  }
+
+  /* getTableVarItemDataRecordItem */
+  getTableVarItemDataRecordItem(ri, defaultVal = "") {
+    if (!ri) return this.newTi();
+    const item = kidAny(ri, ["DatatypeRef", "SimpleDatatype"]);
+    const ti = this.getTableVarItemDataObj(this.resolve(item), defaultVal);
+    if (this.v11) {
+      const d = kid(ri, "Description");
+      if (d) {
+        const description = this.getTextRef(attr(d, "textId"));
+        if (description) ti.itemVals = ["[" + description.trim() + "]", ti.itemVals].join(CRLF);
+      }
+    }
+    ti.itemName = this.nameText(ri);
+    ti.itemBO = uintStr(attr(ri, "bitOffset"));
+    return ti;
+  }
+
+  /* getTableVarItemDataSingelVar */
+  getTableVarItemDataSingelVar(v) {
+    const defaultvalue = attr(v, "defaultValue") ?? "";
+    const item = kidAny(v, ["Datatype", "DatatypeRef"]);
+    const ti = this.getTableVarItemDataObj(this.resolve(item), defaultvalue);
+    ti.itemName = this.nameText(v);
+    ti.itemBO = "";
+    return ti;
+  }
+
+  /* ---- variables + variableValues tables ---- */
+  generateVariableTable() {
+    this.variableValues = [];
+    this.variableRows = [];
+    const numEq = (a, b) => { const x = Number(a), y = Number(b); return !Number.isNaN(x) && !Number.isNaN(y) && Math.fround(x) === Math.fround(y); };
+
+    const addValues = (v, itemEl) => {
+      let dt = itemEl;
+      if (itemEl && itemEl.localName === "DatatypeRef") {
+        const id = attr(itemEl, "datatypeId");
+        if (!this.datatypes.has(id)) return;
+        dt = this.datatypes.get(id);
+      }
+      const tn = typeName(dt);
+      if (!(tn === "UIntegerT" || tn === "IntegerT" || tn === "Float32T")) return;
+      const fmt = tn === "Float32T" ? singleStr : uintStr;
+      const def = attr(v, "defaultValue");
+      for (const sv of kids(dt, "SingleValue")) {
+        const val = fmt(attr(sv, "value") ?? "0");
+        this.variableValues.push({ id: attr(v, "id"), value: val,
+          name: this.getTextRef(this.getTextIdFailsafe(kid(sv, "Name"))),
+          isDefault: def != null && numEq(def, val) });
+      }
+    };
+
+    const addVarRows = (v, isDpo) => {
+      const itemEl = kidAny(v, ["Datatype", "DatatypeRef"]);
+      let excl = "";
+      if (this.v11) {
+        const ex = xmlBool(attr(v, "excludedFromDataStorage"));
+        excl = isDpo ? (ex ? "Yes" : "") : (ex ? CRLF + "<b>This variable is excluded from Data Storage</b>" : "");
+      }
+      const base = {
+        id: attr(v, "id"),
+        index: isDpo ? "DirectParameterPage 2" : uintStr(attr(v, "index")),
+        accessRights: attr(v, "accessRights") ?? "ro",
+        name: this.nameText(v),
+        desc: this.getTextRef(this.getTextIdFailsafe(kid(v, "Description")))
+      };
+      const tn = typeName(itemEl);
+      let rec = null;
+      if (tn === "RecordT") rec = itemEl;
+      else if (tn === "DatatypeRefT") {
+        const r = this.datatypes.get(attr(itemEl, "datatypeId"));
+        if (r && typeName(r) === "RecordT") rec = r;
+      }
+      const push = (o) => this.variableRows.push(Object.assign({}, base, o, { excl: this.v11 ? o.excl : "" }));
+
+      if (rec) {
+        const riInfos = new Map();
+        for (const rii of kids(v, "RecordItemInfo")) { const si = uintStr(attr(rii, "subindex")); if (!riInfos.has(si)) riInfos.set(si, rii); }
+        for (const ri of kids(rec, "RecordItem")) {
+          let defVal = "";
+          const si = uintStr(attr(ri, "subindex"));
+          if (riInfos.has(si)) {
+            const rii = riInfos.get(si);
+            if (attr(rii, "defaultValue") != null) defVal = attr(rii, "defaultValue");
+            if (this.v11 && xmlBool(attr(rii, "excludedFromDataStorage"))) excl = "Yes";
+          }
+          const ti = this.getTableVarItemDataRecordItem(ri, defVal);
+          push({ subindex: si, bitOffset: uintStr(attr(ri, "bitOffset")), bitLength: ti.itemBL,
+                 siName: this.nameText(ri), type: ti.itemType, values: ti.itemVals, excl });
+        }
+      } else if (tn === "ArrayT") {
+        const inner = kidAny(itemEl, ["SimpleDatatype", "DatatypeRef"]);
+        let ti;
+        if (inner && inner.localName === "DatatypeRef" && this.datatypes.has(attr(inner, "datatypeId"))) ti = this.getTableVarItemDataObj(this.datatypes.get(attr(inner, "datatypeId")));
+        else ti = this.getTableVarItemDataObj(inner);
+        ti.itemType = "Array" + CRLF + "Count: " + uintStr(attr(itemEl, "count")) + CRLF + ti.itemType;
+        push({ subindex: "0", bitOffset: "", bitLength: ti.itemBL, siName: this.nameText(v), type: ti.itemType, values: ti.itemVals, excl });
+      } else {
+        const ti = isDpo ? (() => { const t = this.getTableVarItemDataObj(this.resolve(itemEl), ""); t.itemName = this.nameText(v); return t; })()
+                         : this.getTableVarItemDataSingelVar(v);
+        push({ subindex: "0", bitOffset: "", bitLength: ti.itemBL, siName: this.nameText(v), type: ti.itemType, values: ti.itemVals, excl });
+      }
+    };
+
+    for (const v of this.variables.values()) {
+      addValues(v, kidAny(v, ["Datatype", "DatatypeRef"]));
+      addVarRows(v, false);
+    }
+    for (const v of this.directParamOverlay.values()) addVarRows(v, true);
+  }
+
+  /* ---- processData table ---- */
+  generateTables() {
+    const rows = this.pdRows = [];
+    let pdID = 0;
+    for (const pd of this.processData) {
+      let cVarName = "", cValName = "", cISDUIndex = "", cISDUSubIndex = "", cValue = "", cDefaultVal = "", cDefaultName = "";
+      const cond = kid(pd, "Condition");
+      if (cond) {
+        const vid = attr(cond, "variableId");
+        const cval = uintStr(attr(cond, "value"));
+        const drs = this.variableRows.filter(r => r.id === vid);
+        const drsVal = this.variableValues.filter(r => r.id === vid && r.value === cval);
+        const drsDefVal = this.variableValues.filter(r => r.id === vid && r.isDefault);
+        if (drs.length >= 1) { cVarName = drs[0].name; cValName = ""; cISDUIndex = drs[0].index; cISDUSubIndex = drs[0].subindex; }
+        if (drsDefVal.length > 0) { cDefaultName = drsDefVal[0].name; cDefaultVal = drsDefVal[0].value; }
+        if (drsVal.length > 0) cValName = drsVal[0].name;
+        cValue = cval;
+      }
+      const pdits = [];
+      const pin = kid(pd, "ProcessDataIn"), pout = kid(pd, "ProcessDataOut");
+      if (pin) pdits.push(["In", pin]);
+      if (pout) pdits.push(["Out", pout]);
+      for (const [dir, pdit] of pdits) {
+        const pdName = this.nameText(pdit);
+        const pdBC = Math.ceil(Number(uintStr(attr(pdit, "bitLength"))) / 8);
+        const cISDUIndexString = "Index: " + cISDUIndex + " SubIndex: " + cISDUSubIndex;
+        const addRow = (ti) => {
+          const r = { pdId: String(pdID), conditionVarName: cVarName, conditionValName: cValName, conditionISDU: cISDUIndexString,
+            conditionValue: cValue, conditionDefaultVal: cDefaultVal, conditionDefaultName: cDefaultName,
+            pdDir: dir, pdByteCount: pdBC, pdName, itemName: ti.itemName ?? "", itemBitOffset: parseInt(ti.itemBO, 10) || 0,
+            itemBitLength: String(ti.itemBL ?? ""), itemType: ti.itemType ?? "", itemValues: ti.itemVals ?? "", itemMin: ti.itemMin ?? "", itemMax: ti.itemMax ?? "" };
+          r.itemBitLengthNum = r.itemBitLength !== "" ? (parseInt(r.itemBitLength, 10) || 0) : 1;
+          r.PIMsbBit = (r.itemBitOffset + r.itemBitLengthNum - 1) % 8;
+          r.PIMsbByte = r.pdByteCount - ((r.itemBitOffset + r.itemBitLengthNum - 1 - r.PIMsbBit) / 8);
+          r.PILsbBit = r.itemBitOffset % 8;
+          r.PILsbByte = r.pdByteCount - ((r.itemBitOffset - r.PILsbBit) / 8);
+          rows.push(r);
+        };
+        const item = kidAny(pdit, ["Datatype", "DatatypeRef"]);
+        const tn = typeName(item);
+        let rec = null;
+        if (tn === "RecordT") rec = item;
+        else if (tn === "DatatypeRefT") { const r = this.datatypes.get(attr(item, "datatypeId")); if (r && typeName(r) === "RecordT") rec = r; }
+        if (rec) {
+          for (const ri of kids(rec, "RecordItem")) addRow(this.getTableVarItemDataRecordItem(ri));
+        } else if (tn === "ArrayT") {
+          const inner = kidAny(item, ["SimpleDatatype", "DatatypeRef"]);
+          let ti;
+          if (inner && inner.localName === "DatatypeRef" && this.datatypes.has(attr(inner, "datatypeId"))) ti = this.getTableVarItemDataObj(this.datatypes.get(attr(inner, "datatypeId")));
+          else ti = this.getTableVarItemDataObj(inner);
+          ti.itemName = pdName;
+          let descStr = "[Array of " + uintStr(attr(item, "count")) + " " + ti.itemType;
+          if (ti.itemBL) descStr += " BitLength:" + ti.itemBL;
+          descStr += "]" + CRLF;
+          ti.itemVals = descStr + ti.itemVals;
+          ti.itemBL = uintStr(attr(pdit, "bitLength"));
+          ti.itemType = "ArrayT";
+          ti.itemBO = "0";
+          addRow(ti);
+        } else if (item) {
+          const ti = this.getTableVarItemDataObj(this.resolve(item));
+          ti.itemName = pdName;
+          ti.itemBO = "0";
+          ti.itemType = typeName(this.resolve(item));
+          addRow(ti);
+        }
+      }
+      pdID++;
+    }
+  }
+
+  /* ---- events / errors ---- */
+  populateEventsAndErrorTable() {
+    this.events = []; this.errors = [];
+    const df = this.deviceFunction;
+    const ec = kid(df, "EventCollection");
+    const evtRow = (e, typeDefault) => {
+      const code = uintStr(attr(e, "code"));
+      return { code: code + CRLF + "(0x" + hexUpper(code) + ")", type: attr(e, "type") ?? typeDefault,
+               name: this.getTextRef(this.textIdOf(kid(e, "Name"))), description: this.getTextRef(this.getTextIdFailsafe(kid(e, "Description"))) };
+    };
+    if (ec) {
+      if (this.v11) {
+        for (const ref of kids(ec, "StdEventRef")) {
+          const c = uintStr(attr(ref, "code"));
+          if (this.stdEvents.has(c)) this.events.push(evtRow(this.stdEvents.get(c), "Notification"));
+        }
+      }
+      for (const e of kids(ec, "Event")) this.events.push(evtRow(e, this.v11 ? "Notification" : "Error"));
+    }
+    if (this.v11) {
+      const etc = kid(df, "ErrorTypeCollection");
+      if (etc) {
+        const errRow = (e, codeStr) => {
+          const ac = uintStr(attr(e, "additionalCode"));
+          return { code: codeStr, additionalCode: ac + CRLF + "(0x" + hexUpper(ac) + ")",
+                   name: this.getTextRef(this.textIdOf(kid(e, "Name"))), description: this.getTextRef(this.getTextIdFailsafe(kid(e, "Description"))) };
+        };
+        for (const ref of kids(etc, "StdErrorTypeRef")) {
+          const ac = uintStr(attr(ref, "additionalCode"));
+          if (this.stdErrors.has(ac)) this.errors.push(errRow(this.stdErrors.get(ac), "128" + CRLF + "(0x80)"));
+        }
+        for (const e of kids(etc, "ErrorType")) this.errors.push(errRow(e, "129" + CRLF + "(0x81)"));
+      }
+    }
+  }
+
+  /* ---- process data byte map + final document ---- */
+  getSvgByteMapExtended() {
+    const colInput = ["#e1eefc", "#f5faff"];
+    const colOutput = ["#fce1e1", "#fcf7f7"];
+    let conditionVarName = "", conditionVarISDU = "", conditionVarDefault = "";
+
+    const masterPortSelected = !!this.masterPortinfo;
+    let masterPort = "", InOffset = -1, OutOffset = -1;
+    if (masterPortSelected) {
+      InOffset = this.masterPortinfo.inByteStart;
+      OutOffset = this.masterPortinfo.outByteStart;
+      masterPort = "ProcessImage Byte" + CRLF + "using master" + CRLF + this.masterInfo.manufacturer + " - " + this.masterInfo.model + CRLF + "device connected to" + CRLF + this.masterPortinfo.name;
+    }
+
+    /* distinct (pdDir, pdId) sorted pdId ASC (string), pdDir ASC */
+    const pairs = [];
+    const seen = new Set();
+    for (const r of this.pdRows) { const k = r.pdDir + "|" + r.pdId; if (!seen.has(k)) { seen.add(k); pairs.push({ pdDir: r.pdDir, pdId: r.pdId }); } }
+    const sortedPairs = stableSort(pairs, (a, b) => cmpStr(a.pdId, b.pdId) || cmpStr(a.pdDir, b.pdDir));
+
+    const bm = [];
+    let pdItemId = 0;
+    for (const drw of sortedPairs) {
+      let rwId = 0;
+      const dir = drw.pdDir;
+      const view = stableSort(this.pdRows.filter(r => r.pdDir === dir && r.pdId === drw.pdId), (a, b) => cmpStr(a.pdDir, b.pdDir) || (a.itemBitOffset - b.itemBitOffset));
+      for (const rw of view) {
+        conditionVarName = rw.conditionVarName;
+        conditionVarISDU = rw.conditionISDU;
+        conditionVarDefault = rw.conditionDefaultVal + " ";
+        if (rw.conditionDefaultName && rw.conditionDefaultName.trim()) conditionVarDefault += "(" + rw.conditionDefaultName + ")";
+        let posString;
+        if (rw.itemBitLengthNum > 1) {
+          posString = "LSB: Byte " + rw.PILsbByte + " Bit " + rw.PILsbBit + " ~ " + rw.PILsbByte + "." + rw.PILsbBit + CRLF +
+                      "MSB: Byte " + rw.PIMsbByte + " Bit " + rw.PIMsbBit + " ~ " + rw.PIMsbByte + "." + rw.PIMsbBit + CRLF +
+                      "IODD Bit-Offset: " + rw.itemBitOffset + CRLF + "Bit-Length: " + rw.itemBitLength;
+        } else {
+          posString = "Byte " + rw.PILsbByte + " Bit " + rw.PILsbBit + " ~ " + rw.PILsbByte + "." + rw.PILsbBit + CRLF + "IODD Bit-Offset: " + rw.itemBitOffset;
+        }
+        const conditionstring = "Condition: " + rw.conditionVarName + " = " + rw.conditionValName + " ~ ISDU: " + rw.conditionISDU +
+          " ~ Value: " + rw.conditionValue + " ~ default: " + rw.conditionDefaultVal + " (" + rw.conditionDefaultName + ")";
+        const base = { dir, text: rw.itemName, pdItemId, color: "", pdItemBo_Bl: posString, pdItemType: "DataType: " + rw.itemType,
+          pdItemValues: rw.itemValues, pdDir_Name_BC: "Direction: " + rw.pdDir + " ~ Name: " + rw.pdName + " ~ Bytecount: " + rw.pdByteCount,
+          pdBitLength: rw.itemBitLengthNum, conditionString: conditionstring, pdId: parseInt(drw.pdId, 10) };
+        const add = (byte, bit, ell, msb, lsb, rowId) => bm.push(Object.assign({}, base, { byte, bit, showAsEllipsis: ell, isMsb: msb, isLsb: lsb, rowId }));
+        const BL = rw.itemBitLengthNum;
+        if (BL === 1) {
+          add(rw.PILsbByte, rw.PILsbBit, false, false, false, rwId);
+        } else if (BL >= 4) {
+          add(rw.PILsbByte, rw.PILsbBit, false, false, true, rwId);
+          rwId++;
+          let byteOffset = 0, curBit = rw.PILsbBit + 1, ellipsisSet = false;
+          for (let i = 1; i <= BL - 2; i++) {
+            if (curBit === 8) {
+              byteOffset -= 1; curBit = 0;
+              add(rw.PILsbByte + byteOffset, curBit, false, false, false, rwId); rwId++; ellipsisSet = false;
+            } else if (curBit === 7) {
+              add(rw.PILsbByte + byteOffset, curBit, false, false, false, rwId); rwId++; ellipsisSet = false;
+            } else if (!ellipsisSet) {
+              ellipsisSet = true;
+              add(rw.PILsbByte + byteOffset, curBit, true, false, false, rwId); rwId++;
+            }
+            curBit++;
+          }
+          add(rw.PIMsbByte, rw.PIMsbBit, false, true, false, rwId);
+          rwId++;
+        } else {
+          add(rw.PILsbByte, rw.PILsbBit, false, false, true, rwId);
+          rwId++;
+          if (BL > 2) {
+            let byteOffset = 0, curBit = rw.PILsbBit + 1;
+            if (curBit === 8) { curBit = 0; byteOffset = 1; }
+            add(rw.PILsbByte + byteOffset, curBit, false, false, false, rwId);
+            rwId++;
+          }
+          add(rw.PIMsbByte, rw.PIMsbBit, false, true, false, rwId);
+        }
+        rwId++;
+        pdItemId++;
+      }
+    }
+
+    /* one table set per process data layout */
+    const pdTables = new Map();
+    const pdSeen = new Set();
+    const pdIdRows = [];
+    for (const r of bm) { const k = r.pdId + "|" + r.conditionString; if (!pdSeen.has(k)) { pdSeen.add(k); pdIdRows.push(r); } }
+    for (const pdIdRw of pdIdRows) {
+      const inPd = stableSort(bm.filter(r => r.pdId === pdIdRw.pdId), (a, b) => cmpStr(a.dir, b.dir) || (b.rowId - a.rowId));
+      const dirs = []; for (const r of inPd) if (!dirs.includes(r.dir)) dirs.push(r.dir);
+      let h = "<span>\n";
+      for (const d of dirs) {
+        h += '<table border="1">\n';
+        const dthtml = inPd.filter(r => r.dir === d);
+        const colorScheme = dthtml[0].dir.toLowerCase() === "in" ? new ColorSchemer(colInput) : new ColorSchemer(colOutput);
+        h += '<caption style="' + escAttr("background: " + colorScheme.getBaseColor()) + '">' + dthtml[0].pdDir_Name_BC + "</caption>\n";
+        h += "<thead>\n<tr style=\"background: #f7f7f7\">\n";
+        if (masterPortSelected) h += htmlTd(masterPort, 1, 2, 0, 5, true);
+        h += htmlTd("IO-Link Port" + CRLF + "ProcessImage", 2, 1, 0, 5, true);
+        h += htmlTd("Value" + CRLF + "Bit", 1, 2, 0, 5, true);
+        h += htmlTd("Name", 1, 2, 0, 5, true);
+        h += htmlTd("ProcessImagePos", 1, 2, 0, 5, true);
+        h += htmlTd("Datatype", 1, 2, 0, 5, true);
+        h += htmlTd("Values", 1, 2, 0, 5, true);
+        h += "</tr>\n<tr style=\"background: #f7f7f7\">\n";
+        h += htmlTd("Byte", 1, 1, 0, 5, true);
+        h += htmlTd("Bit", 1, 1, 0, 5, true);
+        h += "</tr>\n</thead>\n";
+        let curByte = -1, curPdItemId = -1, lastWasMsb = false, pdColor = "";
+        for (const rw of dthtml) {
+          if (rw.byte !== curByte) {
+            curByte = rw.byte;
+            const cnt = dthtml.filter(r => r.byte === rw.byte).length;
+            h += "<tr>\n";
+            if (masterPortSelected) h += htmlTd(curByte - 1 + (rw.dir === "In" ? InOffset : OutOffset), 1, cnt, 0, 10, true, colorScheme.getBaseColor());
+            h += htmlTd(curByte, 1, cnt, 0, 10, true, colorScheme.getBaseColor());
+          } else {
+            h += "<tr>\n";
+          }
+          if (rw.pdItemId !== curPdItemId) pdColor = colorScheme.getColor();
+          if (rw.showAsEllipsis) h += htmlTd("...", 1, 1, 2, 10, true, pdColor);
+          else h += htmlTd(rw.bit, 1, 1, 2, 0, true, pdColor);
+          if (rw.isMsb) {
+            h += htmlTd((rw.pdBitLength - 1) + " ~ MSB", 1, 1, 2, 10, true, pdColor);
+            lastWasMsb = true;
+          } else {
+            if (rw.isLsb) {
+              h += htmlTd("0 ~ LSB", 1, 1, 2, 0, true, pdColor);
+            } else {
+              const cnt = dthtml.filter(r => r.pdItemId === rw.pdItemId).length;
+              if (cnt > 2) {
+                if (lastWasMsb) h += htmlTd("...", 1, cnt - 2, 2, 10, true, pdColor);
+              } else {
+                h += htmlTd("", 1, 1, 2, 10, true, pdColor);
+              }
+            }
+            lastWasMsb = false;
+          }
+          if (rw.pdItemId !== curPdItemId) {
+            curPdItemId = rw.pdItemId;
+            const cnt = dthtml.filter(r => r.pdItemId === rw.pdItemId).length;
+            h += htmlTd(rw.text, 1, cnt, 2, 10, true, pdColor);
+            h += htmlTd(rw.pdItemBo_Bl, 1, cnt, 2, 10, false, pdColor);
+            h += htmlTd(rw.pdItemType, 1, cnt, 2, 10, true, pdColor);
+            h += htmlTd(rw.pdItemValues, 1, cnt, 2, 10, false, pdColor);
+          }
+          h += "</tr>\n";
+        }
+        h += "</table>\n";
+      }
+      h += "</span>\n";
+      if (!pdTables.has(pdIdRw.conditionString)) pdTables.set(pdIdRw.conditionString, h);
+    }
+
+    /* assemble document */
+    let title = "IODD_info_" + fileNameWithoutExtension(this.devInfo.filename);
+    if (masterPortSelected) title += "_" + this.masterInfo.manufacturer + "_" + this.masterInfo.model + "_" + masterToString(this.masterInfo);
+    this.title = title;
+
+    let o = "<html>\n<head>\n<title>" + escText(title) + "</title>\n<style>" + this.cssStyling + "</style>\n</head>\n<body>\n";
+    o += '<div class="fineprint">The content presented below is entirely based on the information provided by the manufacturer through the IODD file listed in the device info section. Please refer to the manufacturer\'s product documentation for further information.</div>\n';
+    o += '<details open="">\n<summary>Device Info</summary>\n' + this.generateDeviceInfoTable() + "</details>\n";
+    if (this.v11) o += '<details open="">\n<summary>Device Variants</summary>\n' + this.generateDeviceVariantsTable() + "</details>\n";
+    if (pdTables.size > 1) {
+      o += '<div class="roundedCorners"><p>This device allows for different process data layouts based on the configuration of variable <b>' + conditionVarName +
+           "</b>.<br>The default setting for this variable is <b>" + conditionVarDefault + ".</b></p><p>Select a configuration below to show the process data layout.</p></div>\n";
+    }
+    o += '<details open="" class="break-after">\n<summary>Process Data</summary>\n';
+    for (const [key, tbl] of pdTables) {
+      if (pdTables.size === 1) o += tbl;
+      else o += '<details open="" class="detailsSummaryAccentBgColor break-after">\n<summary class="detailsSummaryAccentBgColor">' + key + "</summary>\n" + tbl + "</details>\n";
+    }
+    o += "</details>\n";
+    o += '<details open="">\n<summary>IO-Link Config Variables</summary>\n' + this.generateVariableInfoTable() + "</details>\n";
+    o += '<details open="">\n<summary>Device Events</summary>\n' + (this.events.length > 0 ? this.generateEventsTable() : "<p>This device does not have any specific events listed</p>") + "\n</details>\n";
+    if (this.v11) o += '<details open="">\n<summary>Device Errors</summary>\n' + (this.errors.length > 0 ? this.generateErrorsTable() : "<p>This device does not have any specific errors listed</p>") + "\n</details>\n";
+    o += "</body>\n</html>";
+    return o;
+  }
+
+  generateDeviceInfoTable() {
+    const d = this.devInfo;
+    let h = '<span>\n<table border="1">\n<tr>\n';
+    h += htmlTd("Manufacturer and device info", 2, 1, 0, 5, true);
+    if (this.v11) {
+      let rowCnt = 15;
+      if (d.additionalDeviceIds !== "") rowCnt++;
+      h += htmlTd("<img src=data:image/png;base64," + d.logo + "></img>", 1, rowCnt, 0, 5, true);
+    } else {
+      h += htmlTd("<img src=data:image/png;base64," + d.logo + "></img>", 1, 13, 0, 5, true);
+      h += htmlTd("<img src=data:image/png;base64," + d.deviceSymbol + "></img>", 1, 13, 0, 5, true);
+    }
+    h += "</tr>\n";
+    h += getTrWithTds(["Filename", d.filename]);
+    h += getTrWithTds(["File version", d.version]);
+    h += getTrWithTds(["Release date", d.releaseDate]);
+    h += getTrWithTds(["Vendor name", d.vendorName]);
+    h += getTrWithTds(["Device name", d.deviceName]);
+    if (this.v11) h += getTrWithTds(["Device Family", d.deviceFamily]);
+    else h += getTrWithTds(["Description", d.description]);
+    h += getTrWithTds(["VendorId", d.vendorId]);
+    h += getTrWithTds(["DeviceId", d.deviceId]);
+    if (this.v11 && d.additionalDeviceIds !== "") h += getTrWithTds([" Additional" + CRLF + "DeviceIds", d.additionalDeviceIds]);
+    h += getTrWithTds(["IO-Link revision", d.iolinkRevision]);
+    h += getTrWithTds(["Communication bitrate", d.bitrate]);
+    h += getTrWithTds(["Minimum cycletime", d.minCycleTime]);
+    if (this.v11) {
+      h += getTrWithTds(["SIO supported", d.sioSupported]);
+      h += getTrWithTds(["Block Parameter Transmission supported", d.blockParameter]);
+      h += getTrWithTds(["Data storage supported", d.dataStorage]);
+    } else {
+      h += getTrWithTds(["SIO supproted", d.sioSupported]);
+    }
+    return h + "</table>\n</span>\n";
+  }
+
+  generateEventsTable() {
+    let h = '<span>\n<table border="1">\n<thead>\n<tr>\n';
+    h += htmlTd("Event Code", 1, 1, 2, 5, true) + htmlTd("Type", 1, 1, 2, 5, true) + htmlTd("Name", 1, 1, 2, 5, true) + htmlTd("Description", 1, 1, 2, 5, true);
+    h += "</tr>\n</thead>\n";
+    for (const e of this.events) {
+      h += "<tr>\n" + htmlTd(e.code, 1, 1, 2, 5, true) + htmlTd(e.type, 1, 1, 2, 5, true) + htmlTd(e.name, 1, 1, 2, 5) + htmlTd(e.description, 1, 1, 2, 5) + "</tr>\n";
+    }
+    return h + "</table>\n</span>";
+  }
+
+  generateErrorsTable() {
+    let h = '<span>\n<table border="1">\n<thead>\n<tr>\n';
+    h += htmlTd("Code", 1, 1, 2, 5, true) + htmlTd("Additional Code", 1, 1, 2, 5, true) + htmlTd("Name", 1, 1, 2, 5, true) + htmlTd("Description", 1, 1, 2, 5, true);
+    h += "</tr>\n</thead>\n";
+    for (const e of this.errors) {
+      h += "<tr>\n" + htmlTd(e.code, 1, 1, 2, 5, true) + htmlTd(e.additionalCode, 1, 1, 2, 5, true) + htmlTd(e.name, 1, 1, 2, 5) + htmlTd(e.description, 1, 1, 2, 5) + "</tr>\n";
+    }
+    return h + "</table>\n</span>";
+  }
+
+  generateDeviceVariantsTable() {
+    let h = '<span>\n<table border="1">\n<thead>\n<tr>\n';
+    h += htmlTd("Device Variant", 1, 1, 2, 5, true) + htmlTd("Name" + CRLF + "Description", 1, 1, 2, 5, true) + htmlTd("Symbol", 1, 1, 2, 5, true);
+    h += "</tr>\n</thead>\n";
+    const dvs = this.devInfo.deviceVariants || [];
+    let currentDevSymbol = "", curDevVarIdx = 0;
+    for (const dv of dvs) {
+      let devSymbolSpan = 0;
+      if (currentDevSymbol !== dv.deviceSymbol) {
+        currentDevSymbol = dv.deviceSymbol;
+        for (let i = curDevVarIdx; i < dvs.length; i++) {
+          if (dvs[i].deviceSymbol === currentDevSymbol) devSymbolSpan++; else break;
+        }
+      }
+      h += "<tr>\n";
+      h += htmlTd("<b>" + dv.productId + "</b>", 1, 1, 5, 5);
+      h += htmlTd(dv.name + CRLF + dv.description, 1, 1, 5, 5);
+      if (devSymbolSpan > 0) h += htmlTd('<img height="80" src=data:image/png;base64,' + dv.deviceSymbol + "></img>", 1, devSymbolSpan, 2, 5, true);
+      h += "</tr>\n";
+      curDevVarIdx++;
+    }
+    return h + "</table>\n</span>\n";
+  }
+
+  generateVariableInfoTable() {
+    const colRw = ["#e6fff3", "#fafff3"];
+    const colRo = ["#ffffe6", "#fffffa"];
+    let cols = new ColorSchemer(["#e6ffff", "#faffff"]);
+    const indices = []; for (const r of this.variableRows) if (!indices.includes(r.index)) indices.push(r.index);
+    let h = '<span>\n<table border="1">\n<thead>\n<tr style="background: #f7f7f7">\n';
+    for (const c of ["Index", "r/w", "Name" + CRLF + "Description", "SubIndex", "BitOffset", "Sub name", "Type", "Values"]) h += htmlTd(c, 1, 1, 0, 5, true);
+    h += "</tr>\n</thead>\n";
+    for (const idx of indices) {
+      const grp = this.variableRows.filter(r => r.index === idx);
+      let lastAccessRights = "";
+      const cnt = grp.length;
+      let isFirst = true;
+      for (const drw of grp) {
+        if (lastAccessRights !== drw.accessRights) {
+          lastAccessRights = drw.accessRights;
+          cols = new ColorSchemer(drw.accessRights.toUpperCase() === "RW" ? colRw : colRo);
+        }
+        h += "<tr>\n";
+        if (isFirst) {
+          let indexStr = drw.index;
+          if (/^\s*[+-]?\d+(\.\d+)?\s*$/.test(indexStr)) indexStr = this.v11 ? (indexStr + CRLF + "(0x" + hexUpper(indexStr) + ")") : (indexStr + CRLF + "0x" + hexUpper(indexStr));
+          h += htmlTd(indexStr, 1, cnt, 2, 5, true, cols.getBaseColor());
+          h += htmlTd(drw.accessRights, 1, cnt, 2, 5, true, cols.getBaseColor());
+          if (drw.desc !== "" && drw.desc !== drw.name) h += htmlTd(drw.name + CRLF + CRLF + drw.desc + drw.excl, 1, cnt, 2, 5, true, cols.getBaseColor());
+          else h += htmlTd(drw.name + drw.excl, 1, cnt, 2, 5, true, cols.getBaseColor());
+          isFirst = false;
+        }
+        const col = cols.getColor();
+        h += htmlTd(drw.subindex, 1, 1, 2, 5, true, col);
+        h += htmlTd(drw.bitOffset, 1, 1, 2, 5, true, col);
+        h += htmlTd(drw.siName, 1, 1, 2, 5, true, col);
+        if (drw.bitLength !== "") h += htmlTd(drw.type + CRLF + "BitLength: " + drw.bitLength, 1, 1, 2, 5, true, col);
+        else h += htmlTd(drw.type, 1, 1, 2, 5, true, col);
+        h += htmlTd(drw.values, 1, 1, 2, 5, false, col);
+        h += "</tr>\n";
+      }
+    }
+    return h + "</table>\n</span>\n";
+  }
+}
+
+/* ======================================================================
+   File handling: XML decoding, minimal ZIP reader
+   ====================================================================== */
+function decodeXml(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return new TextDecoder("utf-8").decode(b.subarray(3));
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder("utf-16be").decode(b.subarray(2));
+  const head = new TextDecoder("latin1").decode(b.subarray(0, 200));
+  const m = head.match(/encoding\s*=\s*["']([A-Za-z0-9._-]+)["']/);
+  let enc = m ? m[1].toLowerCase() : "utf-8";
+  try { return new TextDecoder(enc).decode(b); } catch (e) { return new TextDecoder("utf-8").decode(b); }
+}
+
+async function inflateRaw(data) {
+  if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot unpack ZIP files. Extract the archive and select the XML file instead.");
+  const ds = new DecompressionStream("deflate-raw");
+  const stream = new Blob([data]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function readZip(buf) {
+  const b = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Not a ZIP archive");
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const flags = dv.getUint16(p + 8, true);
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const nameBytes = b.subarray(p + 46, p + 46 + nlen);
+    const name = new TextDecoder((flags & 0x800) ? "utf-8" : "utf-8").decode(nameBytes);
+    entries.push({ name, method, csize, lho });
+    p += 46 + nlen + xlen + clen;
+  }
+  const files = new Map();
+  for (const e of entries) {
+    if (e.name.endsWith("/")) continue;
+    const ln = dv.getUint16(e.lho + 26, true), lx = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + ln + lx;
+    const raw = b.subarray(start, start + e.csize);
+    let data;
+    if (e.method === 0) data = raw.slice();
+    else if (e.method === 8) data = await inflateRaw(raw);
+    else continue;
+    files.set(e.name.replace(/\\/g, "/"), data);
+  }
+  return files;
+}
+
+function bytesToB64(u8) {
+  let s = "";
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/* ======================================================================
+   UI (Form1)
+   ====================================================================== */
+const ui = {
+  masters: [{ manufacturer: "none", model: "", ports: [] }, ...BUILTIN_MASTERS],
+  current: null,      // { name, xmlText, images: Map(lowername -> Uint8Array), dir }
+  output: null,       // { html, title }
+};
+const $ = (id) => document.getElementById(id);
+const selMaster = $("selMaster"), selPort = $("selPort"), viewer = $("viewer");
+const CSS = $("stylingCss").textContent;
+let STD_DOC = null;
+function stdDoc() {
+  if (!STD_DOC) STD_DOC = new DOMParser().parseFromString($("stdDefs").textContent.trim(), "application/xml");
+  return STD_DOC;
+}
+
+function showStatus(msg) { const s = $("status"); s.textContent = msg; s.classList.toggle("show", !!msg); }
+
+function fillMasters(keepIndex) {
+  selMaster.innerHTML = "";
+  ui.masters.forEach((m, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = masterToString(m); selMaster.appendChild(o); });
+  const add = document.createElement("option"); add.value = "add"; add.textContent = "Add master definition (.iolmstr)…"; selMaster.appendChild(add);
+  selMaster.value = String(keepIndex ?? 0);
+  fillPorts();
+}
+function fillPorts() {
+  selPort.innerHTML = "";
+  const m = ui.masters[parseInt(selMaster.value, 10)] || ui.masters[0];
+  if (m.ports.length > 0) {
+    m.ports.forEach((p, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = portToString(p); selPort.appendChild(o); });
+    selPort.value = "0"; selPort.disabled = false; selPort.hidden = false;
+  } else { selPort.disabled = true; selPort.hidden = true; }
+}
+function selectedMaster() { return ui.masters[parseInt(selMaster.value, 10)] || ui.masters[0]; }
+function selectedPort() { const m = selectedMaster(); return m.ports.length ? m.ports[parseInt(selPort.value, 10) || 0] : null; }
+
+let lastMasterIndex = 0;
+selMaster.addEventListener("change", () => {
+  if (selMaster.value === "add") { selMaster.value = String(lastMasterIndex); $("masterInput").click(); return; }
+  lastMasterIndex = parseInt(selMaster.value, 10);
+  fillPorts();
+  if (ui.current) generate();
+});
+selPort.addEventListener("change", () => { if (ui.current) generate(); });
+
+$("masterInput").addEventListener("change", async (ev) => {
+  const errs = [];
+  for (const f of ev.target.files) {
+    try {
+      const m = JSON.parse(await f.text());
+      if (!m || typeof m !== "object") throw new Error("not a JSON object");
+      ui.masters.push({ manufacturer: m.manufacturer ?? "", model: m.model ?? "", ports: Array.isArray(m.ports) ? m.ports.map(p => ({
+        name: p.name, inByteCount: Number(p.inByteCount) || 0, inByteStart: Number(p.inByteStart) || 0, outByteCount: Number(p.outByteCount) || 0, outByteStart: Number(p.outByteStart) || 0 })) : [] });
+    } catch (e) { errs.push(f.name + ": " + e.message); }
+  }
+  ev.target.value = "";
+  const idx = ui.masters.length - 1;
+  fillMasters(errs.length ? lastMasterIndex : idx);
+  lastMasterIndex = parseInt(selMaster.value, 10);
+  showStatus(errs.length ? "Could not read master definition " + errs.join("; ") : "");
+  if (ui.current) generate();
+});
+
+function isV11(doc, name) {
+  const ns = doc.documentElement.namespaceURI || "";
+  if (ns.includes("/2010/10")) return true;
+  if (ns.includes("/2009/11")) return false;
+  return name.endsWith("IODD1.1.xml");
+}
+
+function generate() {
+  const cur = ui.current;
+  try {
+    const doc = new DOMParser().parseFromString(cur.xmlText, "application/xml");
+    if (doc.getElementsByTagName("parsererror").length || !doc.documentElement || doc.documentElement.localName !== "IODevice") throw new Error("not an IODD");
+    const v11 = isV11(doc, cur.name);
+    const getImage = (rel) => {
+      const r = String(rel).replace(/\\/g, "/");
+      const full = (cur.dir ? cur.dir + "/" : "") + r;
+      const k = cur.images.get(full.toLowerCase()) || cur.images.get(r.toLowerCase()) || cur.images.get(r.split("/").pop().toLowerCase());
+      return k ? bytesToB64(k) : null;
+    };
+    const port = selectedPort();
+    const p = new IoddParser(doc, cur.name, v11, { css: CSS, masterPortInfo: port, masterInfo: port ? selectedMaster() : null, stdDefs: stdDoc(), images: getImage });
+    ui.output = { html: p.currentOutput, title: p.title };
+    viewer.srcdoc = p.currentOutput;
+    document.body.classList.add("has-doc");
+    $("btnSave").disabled = false;
+    showStatus("");
+  } catch (e) {
+    console.error(e);
+    showStatus("Can't load file " + cur.name);
+  }
+}
+
+async function loadFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  showStatus("");
+  const images = new Map();
+  let xml = null;
+  try {
+    const zip = files.find(f => /\.zip$/i.test(f.name));
+    if (zip) {
+      let entries;
+      try { entries = await readZip(await zip.arrayBuffer()); }
+      catch (e) { showStatus(e.message && e.message.startsWith("This browser") ? e.message : "Could not load the ZIP file. Extract it and select the XML file instead."); return; }
+      const xmls = [...entries.keys()].filter(n => /\.xml$/i.test(n));
+      if (xmls.length !== 1) {
+        showStatus(xmls.length > 0 ? "More than one IODD file found in the archive. Extract the archive and select an IODD file manually."
+                                   : "No IODD file found in the archive. Extract the archive and select an IODD file manually.");
+        return;
+      }
+      for (const [n, data] of entries) if (!/\.xml$/i.test(n)) images.set(n.toLowerCase(), data);
+      const xp = xmls[0];
+      const parts = xp.split("/");
+      xml = { name: parts.pop(), text: decodeXml(entries.get(xp).buffer.slice(entries.get(xp).byteOffset, entries.get(xp).byteOffset + entries.get(xp).byteLength)), dir: parts.join("/").toLowerCase() };
+    } else {
+      const xf = files.filter(f => /\.xml$/i.test(f.name));
+      if (!xf.length) { showStatus("Select an IODD .xml file or the vendor’s IODD .zip archive."); return; }
+      const pick = xf.find(f => /IODD1\.1\.xml$/.test(f.name)) || xf.find(f => /iodd/i.test(f.name)) || xf[0];
+      for (const f of files) if (f !== pick && !/\.xml$/i.test(f.name)) images.set(f.name.toLowerCase(), new Uint8Array(await f.arrayBuffer()));
+      xml = { name: pick.name, text: decodeXml(await pick.arrayBuffer()), dir: "" };
+    }
+  } catch (e) {
+    console.error(e);
+    showStatus("Can't load file " + (files[0] && files[0].name));
+    return;
+  }
+  ui.current = { name: xml.name, xmlText: xml.text, images, dir: xml.dir };
+  generate();
+}
+
+$("btnLoad").addEventListener("click", () => $("fileInput").click());
+$("btnLoad2").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", (ev) => { loadFiles(ev.target.files); ev.target.value = ""; });
+
+/* drag & drop */
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+window.addEventListener("dragover", (e) => { e.preventDefault(); });
+window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); });
+window.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); loadFiles(e.dataTransfer.files); });
+
+/* save menu */
+const saveMenu = $("saveMenu");
+$("btnSave").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = !saveMenu.classList.contains("open");
+  saveMenu.classList.toggle("open", open);
+  $("btnSave").setAttribute("aria-expanded", String(open));
+  if (open) saveMenu.querySelector(".menu-list button").focus();
+});
+document.addEventListener("click", () => { saveMenu.classList.remove("open"); $("btnSave").setAttribute("aria-expanded", "false"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { saveMenu.classList.remove("open"); $("btnSave").setAttribute("aria-expanded", "false"); } });
+saveMenu.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
+  const act = b.dataset.act;
+  saveMenu.classList.remove("open");
+  if (!ui.output) return;
+  if (act === "html") saveHtml();
+  else printPdf(act === "pdf");
+}));
+
+function saveHtml() {
+  const blob = new Blob([ui.output.html], { type: "text/html;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ui.output.title + ".html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function printPdf(withBackground) {
+  const w = viewer.contentWindow, d = viewer.contentDocument;
+  if (!w || !d) return;
+  const st = d.createElement("style");
+  st.id = "__printmode";
+  st.textContent = withBackground
+    ? "*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}"
+    : "@media print{*{background:transparent !important;-webkit-print-color-adjust:economy !important;print-color-adjust:economy !important;} html{filter:grayscale(1);}}";
+  d.head.appendChild(st);
+  for (const det of d.querySelectorAll("details")) det.open = true;
+  const oldTitle = document.title;
+  document.title = ui.output.title + (withBackground ? "" : "_NoBackground");
+  const cleanup = () => { const s = d.getElementById("__printmode"); if (s) s.remove(); document.title = oldTitle; };
+  w.addEventListener("afterprint", cleanup, { once: true });
+  w.focus();
+  w.print();
+  setTimeout(cleanup, 1500);
+}
+
+$("btnLicense").addEventListener("click", () => $("dlgLicense").showModal());
+
+fillMasters(0);
+</script>
+</body>
+</html>
